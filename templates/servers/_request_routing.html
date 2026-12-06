@@ -1,0 +1,81 @@
+{% if request_routing %}
+<section class="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+{% if server.type == 'seerr' %}
+{# Seerr picks the Radarr/Sonarr target, profile and folder itself: a library
+   link only decides which members may request. No ordering or criteria. #}
+<h2 class="text-sm font-semibold mb-2">{{ t('seerr_routing_title') }}</h2>
+<p class="text-xs text-slate-400 mb-4">{{ t('seerr_routing_help') }}</p>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
+{% for library in request_routing %}
+{% set arr = library.current_arr %}
+{% set used = library.candidates|selectattr('associated')|rejectattr('id', 'equalto', arr.id)|map(attribute='priority')|list %}
+<label class="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-950/40 p-4 cursor-pointer hover:border-slate-600">
+<input type="hidden" form="server_config" name="routing_library_id" value="{{ library.id }}">
+<input type="hidden" form="server_config" name="routing_{{ library.id }}_single_activation" value="1">
+<input type="hidden" form="server_config" name="routing_{{ library.id }}_request_priority" value="{{ library.request_priority }}">
+{% if library.default_for_requests %}<input type="hidden" form="server_config" name="routing_{{ library.id }}_default_for_requests" value="1">{% endif %}
+<input type="hidden" form="server_config" name="routing_{{ library.id }}_arr_priority" value="{{ arr.priority if arr.associated else ((used|max) + 1 if used else 1) }}">
+<input type="checkbox" form="server_config" name="routing_{{ library.id }}_associated" value="1" {% if arr.associated and arr.enabled %}checked{% endif %} class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-800">
+<span class="min-w-0"><span class="block text-sm font-semibold">{{ library.media_server_name }} / {{ library.name }}</span>
+<span class="block text-xs text-slate-400">{{ t('portal_requests_movies' if library.arr_type == 'radarr' else 'portal_requests_series') }} · {{ t('seerr_routing_allow') }}</span></span>
+</label>
+{% endfor %}
+</div>
+{% else %}
+{% set arr_label = t(server.type) %}
+<h2 class="text-sm font-semibold mb-2">{{ t('request_routing_title') }}</h2>
+<p class="text-xs text-slate-400 mb-4">{{ t('request_routing_help')|replace('{arr}', arr_label) }}</p>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+{% for library in request_routing %}
+{% set arr = library.current_arr %}
+{% set linked = arr.associated and arr.enabled %}
+{% set others = library.candidates|selectattr('associated')|selectattr('enabled')|rejectattr('id', 'equalto', arr.id)|map(attribute='name')|list %}
+<div data-routing-card class="rounded-xl border {% if linked %}border-indigo-700{% else %}border-slate-800{% endif %} bg-slate-950/40 p-4">
+<input type="hidden" form="server_config" name="routing_library_id" value="{{ library.id }}">
+<h3 class="font-semibold text-sm">{{ library.media_server_name }} / {{ library.name }} <span class="text-xs text-slate-400">· {{ t(library.arr_type) }}</span></h3>
+<input type="hidden" form="server_config" name="routing_{{ library.id }}_single_activation" value="1">
+<label class="mt-3 flex items-center gap-2 text-xs cursor-pointer"><input type="checkbox" form="server_config" data-routing-active name="routing_{{ library.id }}_associated" value="1" {% if linked %}checked{% endif %} class="h-4 w-4 rounded border-slate-600 bg-slate-800"> {{ t('request_routing_link')|replace('{arr}', arr_label) }}</label>
+<p data-routing-status class="mt-2 text-xs text-slate-400 {% if linked %}hidden{% endif %}">
+{%- if others -%}{{ t('request_routing_status_other')|replace('{names}', others|join(', ')) }}
+{%- elif library.fallback -%}{{ t('request_routing_status_auto')|replace('{name}', library.fallback.name) }}
+{%- else -%}{{ t('request_routing_status_none')|replace('{arr}', t(library.arr_type)) }}{%- endif -%}
+</p>
+<div data-routing-details class="{% if not linked %}hidden{% endif %}">
+<div class="mt-4 border-t border-slate-800 pt-4 text-xs">
+<h4 class="font-semibold">{{ t('request_routing_criteria_title')|replace('{arr}', arr_label) }}</h4>
+<p class="mt-1 text-slate-400">{{ t('request_routing_conditions_help') }}</p>
+<label class="block mt-3">{{ t('request_routing_genres') }}<input type="text" form="server_config" name="routing_{{ library.id }}_genres" maxlength="2000" value="{{ library.conditions.get('genres', [])|join(', ') }}" placeholder="{{ t('request_routing_genres_placeholder') }}" class="block mt-1 w-full bg-slate-900 border border-slate-700 rounded px-3 py-2"></label>
+<label class="block mt-3">{{ t('request_routing_collections') }}<input type="text" form="server_config" name="routing_{{ library.id }}_collections" maxlength="2000" value="{{ library.conditions.get('collections', [])|join(', ') }}" placeholder="{{ t('request_routing_collections_placeholder') }}" class="block mt-1 w-full bg-slate-900 border border-slate-700 rounded px-3 py-2"></label>
+</div>
+<input type="hidden" form="server_config" name="routing_{{ library.id }}_arr_order_present" value="1">
+<div data-arr-order-block class="mt-4 border-t border-slate-800 pt-4 text-xs">
+<h4 class="font-semibold">{{ t('request_routing_order_title')|replace('{arr}', arr_label) }}</h4>
+<p class="mt-1 mb-2 text-slate-400">{{ t('request_routing_order_help') }}</p>
+<ol data-arr-order class="rounded-lg border border-slate-800">
+{% set position = namespace(rank=0) %}
+{% for candidate in library.candidates %}{% if candidate.associated or candidate.id==arr.id %}
+{% set position.rank = position.rank + 1 %}
+{% set is_current = candidate.id==arr.id %}
+<li data-arr-row data-current-arr="{{ '1' if is_current else '0' }}" class="flex items-center gap-3 px-3 py-2 border-b border-slate-800 last:border-b-0 {% if is_current %}bg-indigo-500/10{% endif %} {% if is_current and not linked %}hidden{% endif %}">
+<span data-arr-rank class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs {% if is_current %}bg-primary text-white{% else %}bg-slate-700{% endif %}">{{ position.rank }}</span>
+<span class="min-w-0">{{ candidate.name }}{% if is_current %} <span class="text-indigo-300">· {{ t('request_routing_this_arr')|replace('{arr}', arr_label) }}</span>{% endif %}{% if candidate.associated and not candidate.enabled %} <span class="text-slate-400">({{ t('disabled') }})</span>{% endif %}<input type="hidden" form="server_config" name="routing_{{ library.id }}_arr_order" value="{{ candidate.id }}" {% if is_current and not linked %}disabled{% endif %}></span>
+<span class="ml-auto whitespace-nowrap"><button type="button" data-arr-up class="px-2 py-1 rounded bg-slate-800 hover:bg-primary disabled:opacity-40" aria-label="{{ t('request_routing_move_up') }}">↑</button> <button type="button" data-arr-down class="px-2 py-1 rounded bg-slate-800 hover:bg-primary disabled:opacity-40" aria-label="{{ t('request_routing_move_down') }}">↓</button></span>
+</li>
+{% endif %}{% endfor %}
+</ol>
+</div>
+<details class="mt-4 border-t border-slate-800 pt-4 text-xs">
+<summary class="cursor-pointer font-semibold">{{ t('request_routing_library_title') }} <span class="font-normal text-slate-400">· {{ t('request_routing_library_shared')|replace('{arr}', arr_label) }}</span></summary>
+<p class="mt-2 text-slate-400">{{ t('request_routing_library_help') }}</p>
+<div class="flex flex-wrap items-center gap-4 mt-3">
+<label class="flex items-center gap-2"><input type="checkbox" form="server_config" name="routing_{{ library.id }}_default_for_requests" value="1" {% if library.default_for_requests %}checked{% endif %}> {{ t('request_routing_default') }}</label>
+<label class="flex items-center gap-2">{{ t('request_routing_library_priority') }} <input type="number" min="1" max="100000" form="server_config" name="routing_{{ library.id }}_request_priority" value="{{ library.request_priority }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1"> <span class="text-slate-400">{{ t('request_routing_priority_hint') }}</span></label>
+</div>
+</details>
+</div>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+</section>
+{% endif %}

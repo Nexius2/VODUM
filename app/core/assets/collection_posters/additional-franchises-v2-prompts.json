@@ -1,0 +1,72 @@
+{
+  "generator": "built-in image_gen",
+  "style_reference": "universe-power.png",
+  "posters": [
+    {
+      "franchise_id": "breaking_bad",
+      "file": "universe-breaking_bad.png",
+      "title": "BREAKING BAD",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: A weathered RV parked in the New Mexico desert beneath a dramatic dusk sky, black pork-pie hat and dark sunglasses on a weathered foreground surface, distant Albuquerque lights and subtle green reflections, atmospheric crime television symbolism, no drugs or weapons. Exact bottom title: \"BREAKING BAD\"."
+    },
+    {
+      "franchise_id": "dexter",
+      "file": "universe-dexter.png",
+      "title": "DEXTER",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: A meticulous forensic analyst desk with microscope, clear glass slides in a wooden case and a tightly coiled roll of transparent film, Miami skyline and palm silhouettes beyond a moonlit window, deep navy with dark crimson accents and warm gold, no blood, bodies or weapons. Exact bottom title: \"DEXTER\"."
+    },
+    {
+      "franchise_id": "vampire_diaries",
+      "file": "universe-vampire_diaries.png",
+      "title": "THE VAMPIRE DIARIES",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: An antique leather diary open beside an ornate silver daylight ring and a dark crimson rose, an old Southern mansion with glowing windows and a misty cemetery garden under the moon, romantic supernatural mystery, rich navy and gold. Exact bottom title: \"THE VAMPIRE DIARIES\"."
+    },
+    {
+      "franchise_id": "the_boys",
+      "file": "universe-the_boys.png",
+      "title": "THE BOYS",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: A monumental corporate superhero tower looming above New York at night, a frayed dark blue superhero cape and a cracked golden star emblem on wet concrete in foreground, dramatic crimson and blue city reflections, cynical superhero atmosphere, no people or violence. Exact bottom title: \"THE BOYS\"."
+    },
+    {
+      "franchise_id": "greys_anatomy",
+      "file": "universe-greys_anatomy.png",
+      "title": "GREY'S ANATOMY",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: Seattle skyline and Space Needle at rainy blue dusk behind a modern hospital window, a stethoscope and folded navy scrubs on an elegant foreground desk, warm golden hospital lights and reflections, heartfelt medical drama, no patients or surgery. Exact bottom title: \"GREY'S ANATOMY\"."
+    },
+    {
+      "franchise_id": "sons_anarchy",
+      "file": "universe-sons_anarchy.png",
+      "title": "SONS OF ANARCHY",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: A gleaming black cruiser motorcycle parked outside a weathered northern California motorcycle clubhouse at dusk, a black leather vest with a plain winged emblem resting over the seat, golden headlights, dramatic storm clouds, no weapons or people. Exact bottom title: \"SONS OF ANARCHY\"."
+    },
+    {
+      "franchise_id": "karate_kid",
+      "file": "universe-karate_kid.png",
+      "title": "KARATE KID",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: A peaceful Japanese-inspired dojo garden at dawn, a carefully shaped bonsai tree and a folded white karate uniform with black belt in foreground, an adult silhouette practicing a balanced crane stance in the distance, mountains and warm gold light, no fighting. Exact bottom title: \"KARATE KID\"."
+    },
+    {
+      "franchise_id": "madagascar",
+      "file": "universe-madagascar.png",
+      "title": "MADAGASCAR",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: A magical Madagascar island panorama with majestic baobab trees, lush palms, turquoise lagoon and a golden sunset under deep blue clouds. In foreground four weathered wooden travel crates, tropical leaves and a playful line of penguin footprints across sand, whimsical cinematic adventure atmosphere, no characters or logos. Exact bottom title: \"MADAGASCAR\"."
+    },
+    {
+      "franchise_id": "despicable_me",
+      "file": "universe-despicable_me.png",
+      "title": "DESPICABLE ME",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: A whimsical inventor laboratory with a polished silver miniature rocket, a glowing model of the moon and a brass shrink-ray styled gadget, a pair of round silver goggles beside a bright yellow banana in foreground, deep midnight blue surroundings with bright warm golden highlights, charming cinematic animated comedy, no characters or logos. Exact bottom title: \"DESPICABLE ME\"."
+    },
+    {
+      "franchise_id": "nine_one_one",
+      "file": "universe-nine_one_one.png",
+      "title": "9-1-1",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: Los Angeles skyline and palm trees at blue dusk, a fire engine, ambulance and police vehicle arranged in a cinematic composition with wet street reflections, firefighter helmet and emergency radio in foreground, red and blue lights with metallic gold, no fire, accidents or injuries. Exact bottom title: \"9-1-1\"."
+    },
+    {
+      "franchise_id": "vikings",
+      "file": "universe-vikings.png",
+      "title": "VIKINGS",
+      "prompt": "Use case: stylized-concept. One finished portrait VODUM franchise collection poster, 1024x1536. Match style reference: richly detailed cinematic painted realism, dramatic navy shadows, warm gold light and atmospheric scenery with symbolic foreground objects. Full-bleed illustration, NO border, NO film strip. Large elegant metallic gold serif uppercase title at bottom fifth, two lines if needed, crisp and readable. No additional subtitle, UNIVERSE wording, watermark or studio logos. Replace all reference subjects, preserve only illustration quality and typography. Subject: An imposing Viking longship with carved dragon prow resting in a misty Scandinavian fjord, a round wooden shield and ornate bronze compass on rocky foreground, snow-capped mountains, northern lights and golden sunrise glow, epic historical adventure, no weapons or battles. Exact bottom title: \"VIKINGS\"."
+    }
+  ]
+}

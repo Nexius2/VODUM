@@ -1,0 +1,155 @@
+{# Settings tab, laid out like the server's own settings screen (Plex or Jellyfin dashboard): its pages
+   on the left, one setting per line on the right. One server shows its value as a control; several
+   servers show their values side by side. A line opens the side panel (fix, keep, edit).
+   A difference with the profile is a configuration choice, not an error: it is shown in orange. #}
+{% macro show(value) -%}
+{%- if value is none -%}—{%- elif value == "true" -%}{{ t("yes") }}{%- elif value == "false" -%}{{ t("no") }}{%- elif value == "" -%}∅{%- else -%}{{ value }}{%- endif -%}
+{%- endmacro %}
+{% set server = scope.servers[0] %}
+{% set single = scope.servers|length == 1 %}
+{% set provider_class = 'is-plex' if scope.provider == 'plex' else 'is-jellyfin' %}
+{% set libraries = view.rows|selectattr("library")|map(attribute="library")|unique|sort|list %}
+{% set total_off = view.rows|sum(attribute="off_profile") %}
+<section class="bg-slate-900 rounded-xl border border-slate-800 config-server-pane" data-settings-list data-server-pane
+         data-search-title="{{ t('config_server_search_results') }}">
+  <nav class="config-server-side" aria-label="{{ server.name if single else t('config_tab_settings') }}">
+    <div class="px-4 pb-3 flex flex-wrap items-center gap-2 font-semibold text-slate-100">
+      {% if single %}{{ server.name }}{% else %}{{ t("config_settings_servers_chosen").format(count=scope.servers|length, total=scope.platform|length) }}{% endif %}
+      {% with badge_type = scope.provider %}{% include "server_configuration/_type_badge.html" %}{% endwith %}
+    </div>
+    {# Same pages and names as the server's own settings screen. #}
+    {% for block in server_sections %}
+    <p class="config-server-side-title">{{ t(block.heading) }}</p>
+    {% for section in block.sections %}
+    <button type="button" data-settings-section="sec:{{ section.id }}" data-diffs="{{ section.off }}" aria-pressed="false"
+            class="config-server-section {{ provider_class }}">
+      <span data-section-label>{{ t(section.label) }}</span>
+      {% if section.off %}<span class="config-server-diffs">{{ section.off }}</span>{% endif %}
+    </button>
+    {% endfor %}
+    {% endfor %}
+    {% if libraries %}
+    <p class="config-server-side-title">{{ t("config_section_plex_libraries") if scope.provider == "plex" else t("config_section_jellyfin_libraries") }}</p>
+    {% for library in libraries %}
+    {% set off = view.rows|selectattr("library", "equalto", library)|sum(attribute="off_profile") %}
+    <button type="button" data-settings-section="lib:{{ library }}" data-diffs="{{ off }}" aria-pressed="false"
+            class="config-server-section {{ provider_class }}">
+      <span data-section-label>{{ library }}</span>
+      {% if off %}<span class="config-server-diffs">{{ off }}</span>{% endif %}
+    </button>
+    {% endfor %}
+    {% endif %}
+  </nav>
+
+  <div class="config-server-main">
+    <h2 class="text-xl font-semibold text-slate-100" data-section-title></h2>
+    <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+      {% if not single %}
+        {% if total_off %}<span class="config-diff-badge">{{ t("config_settings_flag_off_profile").format(count=total_off) }}</span>{% endif %}
+        <span data-settings-summary>{{ t("config_settings_summary").format(settings=view.summary.settings, servers=view.readable) }}</span>
+      {% elif server_state and server_state.reference %}
+        {% if total_off %}
+        <span class="config-diff-badge">{{ t("config_server_off_profile").format(count=total_off, profile=server_state.reference.name) }}</span>
+        {% else %}
+        <span class="px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300">{{ t("config_server_matches_profile").format(profile=server_state.reference.name) }}</span>
+        {% endif %}
+      {% else %}
+        <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">{{ t("config_overview_card_unmanaged") }}</span>
+      {% endif %}
+      {% if single and server_state and server_state.status == "unreachable" and server_state.error %}
+        <span class="text-amber-300">{{ t(server_state.error) }}</span>
+      {% endif %}
+    </div>
+    <div class="config-filter-bar mt-4 flex flex-wrap items-end gap-3">
+      <div class="flex-1 min-w-[12rem]">
+        <label for="settings-search" class="block text-xs mb-1 text-slate-400">{{ t("server_config_search") }}</label>
+        <input id="settings-search" type="search" data-settings-search autocomplete="off" value="{{ request.args['q']|default('') }}"
+               class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm">
+      </div>
+      <div class="flex flex-wrap items-center gap-4 pb-2 text-sm text-slate-300">
+        {% if total_off and single %}
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" data-settings-diff-only class="rounded border-slate-600 bg-slate-800">
+          {{ t("config_server_diff_only") }}</label>
+        {% endif %}
+        {# Like Plex's "Show Advanced": shown by default, so nothing seems missing. #}
+        <label class="inline-flex items-center gap-2 cursor-pointer" title="{{ t('config_settings_include_advanced_help') }}">
+          <input type="checkbox" data-settings-advanced checked class="rounded border-slate-600 bg-slate-800">
+          {{ t("config_settings_include_advanced") }}</label>
+      </div>
+    </div>
+    {% if not single %}
+    {# Plex and Jellyfin advice is shown only when a profile is created, not here. #}
+    {% set show_items = ["everything", "different"] + (["off_profile"] if view.profiled else []) %}
+    {% set show_current = show_filter if show_filter in show_items else "everything" %}
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <span class="text-xs text-slate-400" id="settings-show-label">{{ t("config_settings_show") }}</span>
+      <div class="config-segmented" role="radiogroup" aria-labelledby="settings-show-label">
+        {% for item in show_items %}
+        <button type="button" role="radio" data-settings-show="{{ item }}" aria-checked="{{ 'true' if item == show_current else 'false' }}"
+                title="{{ t('config_settings_show_' ~ item ~ '_help') }}"
+                class="config-segment px-3 py-1.5 text-sm text-slate-300">{{ t("config_settings_show_" ~ item) }}
+          <span class="config-segment-count" data-show-count="{{ item }}"></span></button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <ul class="mt-2" data-settings-rows>
+      {% for row in view.rows %}
+      {% set group = row.groups[0] if row.groups else none %}
+      {% set value = group.value if group else none %}
+      <li data-settings-row data-key="{{ row.key }}" data-state="{{ row.state }}" data-category="{{ row.category }}"
+          data-section="{{ ('lib:' ~ row.library) if row.library else ('sec:' ~ row.section) }}"
+          data-advanced="{{ 1 if row.advanced else 0 }}" data-library="{{ 1 if row.library else 0 }}" data-off-profile="{{ row.off_profile }}"
+          data-off-recommendation="{{ row.off_recommendation }}"
+          data-recommended="{{ 1 if row.recommended and row.recommended.kind == 'recommended' else 0 }}"
+          data-search="{{ (row.label ~ ' ' ~ row.key ~ ' ' ~ (row.library or ''))|lower }}">
+        <button type="button" data-settings-open class="config-server-row {% if row.off_profile %}is-off{% endif %}{% if row.inactive %} is-inactive{% endif %}">
+          <span class="min-w-0">
+            <span class="block font-medium text-slate-100">{{ row.label }}</span>
+            {% if row.summary %}<span class="block mt-0.5 text-xs text-slate-400">{{ row.summary }}</span>{% endif %}
+            {% if not single and (row.state in ("library", "specific") or row.merged) %}
+            <span class="block mt-0.5 text-[11px] text-slate-500">
+              {%- if row.state == "library" %}<span class="italic">{{ t("config_matrix_library_missing") }}</span>
+              {%- elif row.merged %}<span class="italic">{{ t("config_matrix_merged") }}</span>
+              {%- elif row.state == "specific" %}<span class="italic">{{ t("config_matrix_machine_specific") }}</span>{% endif %}</span>
+            {% endif %}
+            {% if row.inactive %}
+            <span class="block mt-1 text-xs text-slate-500" data-setting-inactive>{{ t("config_server_inactive").format(parent=row.inactive) }}</span>
+            {% endif %}
+            {% if row.off_profile and row.expected_display is not none %}
+            <span class="config-diff-text block mt-1 text-xs">{{ t("config_server_expected") }} <b class="text-slate-100">{{ show(row.expected_display) }}</b></span>
+            {% endif %}
+            {% if row.exceptions %}<span class="block mt-1 text-xs text-slate-500">{{ t("config_overview_exceptions").format(count=row.exceptions) }}</span>{% endif %}
+          </span>
+          {% if not single %}
+          <span class="config-server-value config-server-values flex flex-wrap items-center justify-end gap-1.5">
+            {% for chip in row.chips %}
+            <span class="config-chip {% if row.state == 'different' %}is-different{% elif row.state in ('specific', 'library') %}is-neutral{% endif %}{% if chip.value is none %} is-missing{% endif %}"
+                  {% if chip.value is none %}title="{{ t('config_settings_absent_library_help') if row.library else t('config_settings_absent_help') }}"{% endif %}>
+              <span class="config-chip-value">{{ show(chip.display) if chip.value is not none else t("config_settings_absent") }}</span>
+              {% if chip.servers|length > 1 %}<span class="config-chip-count">{{ t("config_settings_chip_servers").format(count=chip.servers|length) }}</span>{% endif %}
+            </span>
+            {% endfor %}
+            {% if row.more %}<span class="text-xs text-slate-400">{{ t("config_settings_more_values").format(count=row.more) }}</span>{% endif %}
+            {% if row.off_profile %}<span class="w-full text-right"><span class="config-diff-badge whitespace-nowrap">{{ t("config_settings_flag_off_profile").format(count=row.off_profile) }}</span></span>{% endif %}
+          </span>
+          {% else %}
+          <span class="config-server-value">
+            {% if value is none %}
+            <span class="config-server-control is-missing">{{ t("config_settings_absent") }}</span>
+            {% elif value in ("true", "false") %}
+            <span class="inline-flex items-center gap-2 text-sm text-slate-200"><span class="config-server-check {% if value == 'true' %}is-on{% endif %}" aria-hidden="true">{% if value == "true" %}✓{% endif %}</span>{{ t("yes") if value == "true" else t("no") }}</span>
+            {% else %}
+            <span class="config-server-control"><span class="truncate">{{ show(group.display) }}</span>{% if row.editable and row.editable.choices %}<span class="text-slate-500" aria-hidden="true">▾</span>{% endif %}</span>
+            {% endif %}
+          </span>
+          {% endif %}
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+    <p data-settings-no-match class="hidden py-6 text-sm text-slate-400">{{ t("config_settings_no_match") }}</p>
+  </div>
+</section>
