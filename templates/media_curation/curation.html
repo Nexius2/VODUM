@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% set active_page = "media_curation" %}
+{% block title %}{{ t('media_curation.title') }} · {{ app_brand_name }}{% endblock %}
+{% block header_title %}{{ t('media_curation.title') }}{% endblock %}
+{% block header_subtitle %}{{ t('media_curation.subtitle') }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/media-curation.css', v=g.app_version|default('dev')) }}">{% endblock %}
+{% block content %}
+<div class="cu-workspace" id="media-curation" data-tmdb="{{ '1' if has_tmdb else '0' }}">
+
+  {# The analysis banner is a diagnostic tool: shown only in debug mode. #}
+  <section class="cu-status" aria-live="polite"{{ ' hidden' if not debug_mode }}>
+    <div class="cu-status-text">
+      <strong>{{ t('media_curation.analysis') }}</strong>
+      <span id="cu-analysis-state">{{ t('media_curation.analysis_loading') }}</span>
+    </div>
+    <div class="cu-status-actions">
+      <button type="button" class="cu-button" id="cu-analyze" {{ 'disabled' if not task or not task.enabled }}>{{ t('media_curation.analyze_now') }}</button>
+      <a class="cu-link" href="{{ url_for('tasks_page') }}">{{ t('media_curation.open_tasks') }}</a>
+    </div>
+    <ul class="cu-failures" id="cu-failures" hidden></ul>
+  </section>
+
+  {% if not has_tmdb %}
+  <div class="cu-notice" role="note">{{ t('media_curation.tmdb_missing') }} <a href="{{ url_for('collections_page') }}">{{ t('media_curation.tmdb_missing_link') }}</a></div>
+  {% endif %}
+  {% if libraries and libraries|selectattr('display_language')|list|length < libraries|length %}
+  <div class="cu-notice" role="note">{{ t('media_curation.language_missing') }} <a href="{{ url_for('libraries_list') }}">{{ t('media_curation.language_missing_link') }}</a></div>
+  {% endif %}
+
+  <nav class="cu-filters" aria-label="{{ t('media_curation.filters') }}">
+    {% for issue in issues %}
+    <div class="cu-filter-card{{ ' has-auto' if issue in auto_fixes or issue == 'duplicate' }}">
+      <button type="button" class="cu-filter cu-filter-{{ issue }}" data-filter="{{ issue }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+        <span class="cu-filter-label">{{ t('media_curation.issue.' ~ issue) }}</span>
+        <strong data-count="{{ issue }}">–</strong>
+        <small>{{ t('media_curation.issue.' ~ issue ~ '.hint') }}</small>
+      </button>
+      {% if issue in auto_fixes %}
+      {# Automatic correction of this issue, applied after each scheduled analysis. #}
+      <label class="cu-filter-auto" title="{{ t('media_curation.auto.' ~ issue ~ '.hint') }} {{ t('media_curation.auto_hint') }}">
+        <input type="checkbox" data-auto="auto_{{ issue }}" {{ 'checked' if settings['auto_' ~ issue] }}>
+        <span>{{ t('media_curation.auto_title') }}</span>
+      </label>
+      {% endif %}
+      {% if issue == 'duplicate' %}
+      {# Other editions of a film and media with several files: hidden unless checked (kept in this browser). #}
+      <label class="cu-filter-auto" title="{{ t('media_curation.versions_hint') }}">
+        <input type="checkbox" data-versions>
+        <span>{{ t('media_curation.versions_title') }}</span>
+      </label>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <button type="button" class="cu-filter cu-filter-all" data-filter="all" aria-pressed="false">
+      <span class="cu-filter-label">{{ t('media_curation.all_issues') }}</span>
+      <strong data-count="all">–</strong>
+      <small>{{ t('media_curation.all_issues_hint') }}</small>
+    </button>
+    <button type="button" class="cu-filter cu-filter-ignored" data-filter="ignored" aria-pressed="false">
+      <span class="cu-filter-label">{{ t('media_curation.ignored') }}</span>
+      <strong data-count="ignored">–</strong>
+      <small>{{ t('media_curation.ignored_hint') }}</small>
+    </button>
+  </nav>
+
+  <div class="cu-toolbar">
+    <label class="cu-field">
+      <span>{{ t('media_curation.library') }}</span>
+      <select id="cu-library">
+        <option value="">{{ t('media_curation.all_libraries') }}</option>
+        {% for library in libraries %}
+        <option value="{{ library.id }}">{{ library.server_name }} / {{ library.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="cu-field cu-search">
+      <span>{{ t('media_curation.search') }}</span>
+      <input id="cu-search" type="search" maxlength="100" placeholder="{{ t('media_curation.search_placeholder') }}">
+    </label>
+    <div class="cu-toolbar-actions" id="cu-bulk" hidden>
+      <label class="cu-check"><input type="checkbox" id="cu-select-all"> <span id="cu-select-page-label"></span></label>
+      <button type="button" class="cu-button cu-button-primary" data-bulk="auto" disabled>{{ t('media_curation.fix_auto') }}<span data-bulk-count></span></button>
+      <button type="button" class="cu-button" data-bulk="refresh" disabled>{{ t('media_curation.refresh') }}<span data-bulk-count></span></button>
+      <button type="button" class="cu-button" data-bulk="ignore" disabled>{{ t('media_curation.ignore') }}<span data-bulk-count></span></button>
+    </div>
+  </div>
+
+  <div id="cu-selection" class="cu-notice cu-selection" role="status" aria-live="polite" hidden>
+    <span id="cu-selection-text"></span>
+    <button type="button" class="cu-link-button" id="cu-select-every"></button>
+    <button type="button" class="cu-link-button" id="cu-select-clear">{{ t('media_curation.clear_selection') }}</button>
+  </div>
+
+  <div id="cu-progress" class="cu-progress" role="status" aria-live="polite" hidden>
+    <div class="cu-progress-bar"><span id="cu-progress-fill"></span></div>
+    <span id="cu-progress-text"></span>
+    <button type="button" class="cu-link-button" id="cu-job-cancel" hidden>{{ t('media_curation.job_cancel') }}</button>
+    <button type="button" class="cu-link-button" id="cu-job-queue-toggle" aria-expanded="false" aria-controls="cu-job-queue" hidden></button>
+  </div>
+  <ul id="cu-job-queue" class="cu-job-queue" hidden></ul>
+  <div id="cu-job-result" class="cu-notice cu-job-result" role="status" hidden>
+    <span id="cu-job-result-text"></span>
+    <button type="button" class="cu-link-button" id="cu-job-dismiss">{{ t('media_curation.job_dismiss') }}</button>
+  </div>
+
+  <div id="cu-loading" class="cu-loading" role="status" aria-live="polite" hidden>
+    <span class="cu-loading-spinner" aria-hidden="true"></span>
+    <span id="cu-loading-text"></span>
+    <button type="button" class="cu-link-button" id="cu-loading-retry" hidden>{{ t('media_curation.retry') }}</button>
+  </div>
+  <section id="cu-grid" class="cu-grid" aria-live="polite" aria-busy="true"></section>
+  <p id="cu-empty" class="cu-empty" hidden></p>
+  <nav id="cu-pages" class="cu-pages" aria-label="{{ t('media_curation.pages') }}" hidden>
+    <button type="button" class="cu-button" id="cu-prev">‹ {{ t('media_curation.previous') }}</button>
+    <span id="cu-page-label"></span>
+    <button type="button" class="cu-button" id="cu-next">{{ t('media_curation.next') }} ›</button>
+  </nav>
+
+</div>
+
+<div class="cu-drawer-backdrop" id="cu-drawer-backdrop" hidden></div>
+<aside class="cu-drawer" id="cu-drawer" role="dialog" aria-modal="true" aria-labelledby="cu-drawer-title" hidden>
+  <header class="cu-drawer-head">
+    <h2 id="cu-drawer-title"></h2>
+    <button type="button" class="cu-icon-button" id="cu-drawer-close" aria-label="{{ t('media_curation.close') }}">×</button>
+  </header>
+  <div class="cu-drawer-body" id="cu-drawer-body"></div>
+</aside>
+
+{# After an automatic correction: the proposals of the media whose match was uncertain. #}
+<div class="cu-modal" id="cu-match-modal" role="dialog" aria-modal="true" aria-labelledby="cu-match-modal-title" hidden>
+  <div class="cu-modal-box">
+    <header class="cu-drawer-head">
+      <h2 id="cu-match-modal-title">{{ t('media_curation.match_pick_title') }}</h2>
+      <button type="button" class="cu-icon-button" id="cu-match-modal-close" aria-label="{{ t('media_curation.close') }}">×</button>
+    </header>
+    <div class="cu-modal-media"><strong id="cu-match-modal-media"></strong> <span class="cu-muted" id="cu-match-modal-count"></span></div>
+    <div class="cu-modal-body" id="cu-match-modal-body"></div>
+    <footer class="cu-modal-foot">
+      <button type="button" class="cu-button" id="cu-match-modal-cancel">{{ t('media_curation.match_pick_cancel') }}</button>
+    </footer>
+  </div>
+</div>
+
+{% include "partials/confirm_modal.html" %}
+<script type="application/json" id="cu-config">{{ {'issues': issues, 'i18n': i18n, 'languages': language_names}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pages/media-curation.js', v=g.app_version|default('dev')) }}"></script>
+{% endblock %}

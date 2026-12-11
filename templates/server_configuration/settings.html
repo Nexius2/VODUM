@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% set active_page = "server_configuration" %}
+
+{% macro show(value) -%}
+{%- if value is none -%}—{%- elif value == "true" -%}{{ t("yes") }}{%- elif value == "false" -%}{{ t("no") }}{%- elif value == "" -%}∅{%- else -%}{{ value }}{%- endif -%}
+{%- endmacro %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/server-configuration.css', v=g.app_version|default('dev')) }}">{% endblock %}
+{% block header_title %}{{ t("server_config_title") }}{% endblock %}
+{% block header_subtitle %}{{ t("config_server_subtitle") if scope.servers|length == 1 else t("config_settings_subtitle") }}{% endblock %}
+
+{% block content %}
+{% set single = scope.servers|length == 1 %}
+<div class="space-y-6" data-config-settings
+     data-detail-url="{{ url_for('server_configuration_settings_detail') }}" data-scope-query="{{ scope_query }}"
+     data-back="{{ request.full_path }}">
+  {% include "server_configuration/_nav.html" %}
+
+  {% if not scope.available %}
+  <section class="bg-slate-900 p-6 rounded-xl border border-slate-800 text-sm text-slate-400">{{ t("server_config_empty_title") }}</section>
+  {% else %}
+  <form method="GET" action="{{ url_for('server_configuration_settings_view') }}" data-settings-scope
+        class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-wrap items-end gap-4">
+    {% if scope.available|length > 1 %}
+    <fieldset>
+      <legend class="block text-xs mb-1 text-slate-400">{{ t("config_overview_platform") }}</legend>
+      <div class="inline-flex rounded-lg border border-slate-700 overflow-hidden">
+        {% for provider in scope.available %}
+        <a href="{{ url_for('server_configuration_settings_view', provider=provider) }}"
+           class="px-4 py-2 text-sm {% if provider == scope.provider %}bg-slate-800 text-primary{% else %}text-slate-300 hover:bg-slate-800{% endif %}"
+           {% if provider == scope.provider %}aria-current="true"{% endif %}>{{ "Plex" if provider == "plex" else "Jellyfin" }} · {{ scope.counts[provider] }}</a>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
+    <input type="hidden" name="provider" value="{{ scope.provider }}">
+    <div>
+      <label for="settings-scope" class="block text-xs mb-1 text-slate-400">{{ t("config_settings_scope") }}</label>
+      <select id="settings-scope" name="group" data-scope-select class="bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm">
+        <option value="" {% if scope.kind == "all" %}selected{% endif %}>{{ t("config_settings_scope_all").format(count=scope.platform|length) }}</option>
+        {% for group in scope.groups %}<option value="{{ group.id }}" {% if scope.group and scope.group.id == group.id %}selected{% endif %}>{{ t("config_settings_scope_group").format(name=group.name) }}</option>{% endfor %}
+        <option value="pick" {% if scope.kind == "servers" %}selected{% endif %}>{{ t("config_settings_scope_pick") }}</option>
+      </select>
+    </div>
+    <details class="config-picker" data-server-picker>
+      <summary class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 text-sm text-slate-200 cursor-pointer">
+        {% if scope.servers|length == 1 and scope.platform|length > 1 %}{{ scope.servers[0].name }}{% else %}{{ t("config_settings_servers_chosen").format(count=scope.servers|length, total=scope.platform|length) }}{% endif %}</summary>
+      <div class="config-picker-panel bg-slate-950 border border-slate-700 rounded-xl p-3 space-y-2">
+        <input type="search" data-picker-search placeholder="{{ t('config_overview_search') }}" autocomplete="off"
+               class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm" aria-label="{{ t('config_overview_search') }}">
+        <div class="flex gap-2 text-xs">
+          <button type="button" data-picker-all class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">{{ t("config_settings_pick_all") }}</button>
+          <button type="button" data-picker-none class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">{{ t("config_settings_pick_none") }}</button>
+        </div>
+        <ul class="config-picker-list space-y-1">
+          {% set chosen_ids = scope.servers|map(attribute='id')|list %}
+          {% for server in scope.platform %}
+          <li data-picker-item data-name="{{ server.name|lower }}">
+            <label class="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-800 text-sm text-slate-200 cursor-pointer">
+              <input type="checkbox" name="servers" value="{{ server.id }}" class="w-4 h-4 rounded border-slate-600 bg-slate-800"
+                     {% if scope.kind == "servers" and server.id in chosen_ids %}checked{% endif %}>
+              {{ server.name }}
+            </label>
+          </li>
+          {% endfor %}
+        </ul>
+        <button type="submit" class="w-full px-3 py-2 rounded-lg bg-primary hover:bg-primary-dark text-sm text-white">{{ t("config_settings_pick_apply") }}</button>
+      </div>
+    </details>
+    {% if view %}
+    <div class="ml-auto text-xs text-slate-400 flex flex-wrap items-center gap-3" data-settings-freshness>
+      <span>{% if view.oldest_read %}{{ t("config_settings_read_at") }} {{ view.oldest_read|browser_datetime }}{% else %}{{ t("config_settings_never_read") }}{% endif %}</span>
+      <button type="button" data-config-refresh
+              data-ids="{{ scope.servers|map(attribute='id')|list|tojson|forceescape }}"
+              data-missing="{{ view.missing_ids|tojson|forceescape }}"
+              data-url="{{ url_for('server_configuration_snapshot_refresh', server_id=0) }}"
+              data-progress-label="{{ t('config_settings_reading') }}"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">{{ t("config_settings_refresh") }}</button>
+      <span data-progress-text aria-live="polite"></span>
+    </div>
+    {% endif %}
+  </form>
+
+  {% if view %}
+  {% set unreadable = view.servers|selectattr('error')|list %}
+  {% if unreadable %}
+  <div class="rounded-lg border border-amber-800/60 bg-amber-950/20 p-3 text-sm text-amber-200" data-settings-unreadable>
+    {{ t("config_settings_unreadable").format(count=unreadable|length) }}
+    <span class="text-amber-300">{% for server in unreadable[:5] %}{{ server.name }} ({{ t(server.error) }}){% if not loop.last %}, {% endif %}{% endfor %}{% if unreadable|length > 5 %}…{% endif %}</span>
+  </div>
+  {% endif %}
+
+  {% include "server_configuration/_server_settings.html" %}
+  {% endif %}
+  {% endif %}
+
+  <div class="config-drawer-backdrop hidden" data-drawer-backdrop></div>
+  <aside class="config-drawer hidden" data-settings-drawer role="dialog" aria-modal="true" aria-label="{{ t('config_settings_detail') }}"
+         data-loading="{{ t('config_compare_loading') }}" data-failed="{{ t('config_compare_failed') }}"></aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="{{ url_for('static', filename='js/pages/server-configuration.js', v=g.app_version|default('dev')) }}"></script>
+  {% include "partials/confirm_modal.html" %}
+{% endblock %}

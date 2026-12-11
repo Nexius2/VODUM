@@ -1,0 +1,61 @@
+/* Communications > Campaigns / Templates lists: visual polish only (same columns and data). */
+.comm-list-card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03), 0 10px 30px -12px rgba(0, 0, 0, .6); }
+.comm-list-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #1e293b; }
+.comm-list-title { font-size: 13px; font-weight: 600; color: #f1f5f9; }
+.comm-list-count { margin-left: 6px; font-size: 12px; font-weight: 400; color: #64748b; }
+
+.comm-list-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.comm-list-table thead th { padding: 10px 12px; background: #0b1222; border-bottom: 1px solid #1e293b; color: #64748b; font-size: 10px; font-weight: 600; letter-spacing: .07em; line-height: 1.3; text-align: left; text-transform: uppercase; }
+.comm-list-table tbody td { padding: 11px 12px; border-bottom: 1px solid rgba(30, 41, 59, .7); color: #e2e8f0; vertical-align: middle; }
+.comm-list-table tbody tr:last-child td { border-bottom: 0; }
+.comm-list-table tbody tr { transition: background-color .15s; }
+.comm-list-table tbody tr:hover td, .comm-list-table tbody tr:focus-within td { background: rgba(99, 102, 241, .06); }
+
+.comm-list-name { min-width: 120px; color: #f8fafc; font-weight: 600; }
+.comm-list-sub { display: block; margin-top: 2px; color: #64748b; font-size: 11px; font-weight: 400; }
+.comm-list-subject { min-width: 150px; max-width: 260px; color: #cbd5e1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.comm-list-muted { color: #475569; }
+.comm-list-date { color: #cbd5e1; }
+.comm-list-table tr.comm-list-disabled .comm-list-name { color: #94a3b8; }
+
+.comm-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
+.comm-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.comm-pill-neutral { background: rgba(51, 65, 85, .35); border-color: rgba(71, 85, 105, .4); color: #cbd5e1; }
+.comm-pill-plex { background: rgba(229, 160, 13, .12); border-color: rgba(229, 160, 13, .3); color: #f5b82e; }
+.comm-pill-jellyfin { background: rgba(170, 92, 195, .14); border-color: rgba(170, 92, 195, .3); color: #d8a6ec; }
+.comm-pill-success { background: rgba(16, 185, 129, .12); border-color: rgba(16, 185, 129, .3); color: #34d399; }
+.comm-pill-info { background: rgba(59, 130, 246, .12); border-color: rgba(59, 130, 246, .28); color: #93c5fd; }
+.comm-pill-danger { background: rgba(244, 63, 94, .12); border-color: rgba(244, 63, 94, .3); color: #fda4af; }
+.comm-pill-draft { background: rgba(100, 116, 139, .15); border-color: rgba(100, 116, 139, .35); color: #cbd5e1; }
+.comm-pill-test { background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .3); color: #fbbf24; }
+
+.comm-state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.comm-state-on { color: #34d399; font-weight: 500; }
+.comm-state-on .comm-pill-dot { box-shadow: 0 0 0 3px rgba(16, 185, 129, .18); }
+.comm-state-off { color: #64748b; }
+
+.comm-list-btn { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid #334155; border-radius: 8px; color: #e2e8f0; font-size: 11px; font-weight: 500; white-space: nowrap; transition: background-color .15s, border-color .15s; }
+.comm-list-btn:hover, .comm-list-btn:focus-visible { border-color: #6366f1; background: rgba(99, 102, 241, .12); }
+
+/* Communications > Campaigns / Templates editors: same fields, harmonised look. */
+.comm-form .comm-form-head { margin: -16px -16px 16px; padding: 14px 16px; border-bottom: 1px solid #1e293b; }
+.comm-form .comm-form-head h2 { color: #f8fafc; font-size: 14px; }
+.comm-form .comm-form-head + p { margin-top: 0; }
+.comm-form .comm-form-head label > div:first-of-type { width: 36px; height: 20px; }
+.comm-form .comm-form-head label > div:last-of-type { top: 2px; left: 2px; width: 16px; height: 16px; }
+.comm-form .comm-form-head input:checked ~ div:last-of-type { --tw-translate-x: 16px; }
+.comm-form label.block { margin-bottom: 5px; color: #cbd5e1; font-size: 11px; font-weight: 500; }
+.comm-form :is(input[type="text"], input[type="number"], select) { height: 34px; padding: 0 10px; border: 1px solid #1e293b; border-radius: 9px; background-color: #020617; color: #e2e8f0; font-size: 12px; transition: border-color .15s, box-shadow .15s; }
+.comm-form textarea { padding: 10px; border: 1px solid #1e293b; border-radius: 9px; background-color: #020617; color: #e2e8f0; font-size: 12px; line-height: 1.5; transition: border-color .15s, box-shadow .15s; }
+.comm-form :is(input[type="text"], input[type="number"], select, textarea):focus { border-color: #6366f1; outline: none; box-shadow: 0 0 0 3px rgba(99, 102, 241, .18); }
+.comm-form select:disabled { background-color: #1e293b; color: #64748b; cursor: not-allowed; opacity: .7; }
+.comm-form .comm-form-span-all { grid-column: 1 / -1; }
+.comm-form hr.comm-form-divider { margin-left: -16px; margin-right: -16px; border: 0; border-top: 1px solid #1e293b; }
+.comm-form .comm-form-vars { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.comm-form .comm-form-vars code { padding: 1px 6px; border: 1px solid rgba(99, 102, 241, .25); border-radius: 6px; background: rgba(99, 102, 241, .1); color: #a5b4fc; font-size: 11px; }
+.comm-form input[type="file"]:not(.sr-only) { width: 100%; padding: 10px; border: 1px dashed #334155; border-radius: 10px; color: #94a3b8; font-size: 12px; }
+.comm-form input[type="file"]:not(.sr-only)::file-selector-button { margin-right: 10px; padding: 5px 11px; border: 1px solid #334155; border-radius: 8px; background: transparent; color: #e2e8f0; font-size: 11px; font-weight: 500; cursor: pointer; }
+.comm-form input[type="file"]:not(.sr-only)::file-selector-button:hover { border-color: #6366f1; background: rgba(99, 102, 241, .12); }
+.comm-form .comm-form-actions { align-items: center; margin: 20px -16px -16px; padding: 12px 16px; border-top: 1px solid #1e293b; border-radius: 0 0 16px 16px; background: #0b1222; }
+.comm-form .comm-form-actions > :is(button, a) { padding: 7px 14px; font-size: 12px; }
+.comm-form .comm-form-actions > button[type="submit"]:first-child { font-weight: 600; }

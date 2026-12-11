@@ -1,0 +1,77 @@
+/* Admin announcement banners shown at the top of the user portal. */
+.portal-banners {
+  display: grid;
+  gap: .75rem;
+  margin-bottom: 1.5rem;
+}
+
+.portal-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  border: 1px solid;
+  border-radius: .5rem;
+  padding: .75rem 1rem;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.portal-banner[hidden] {
+  display: none;
+}
+
+.portal-banner-info {
+  border-color: rgb(14 116 144 / .7);
+  background: rgb(8 51 68 / .45);
+  color: #cffafe;
+}
+
+.portal-banner-warning {
+  border-color: rgb(180 83 9 / .7);
+  background: rgb(69 26 3 / .45);
+  color: #fef3c7;
+}
+
+.portal-banner-critical {
+  border-color: rgb(190 18 60 / .75);
+  background: rgb(76 5 25 / .55);
+  color: #ffe4e6;
+}
+
+.portal-banner-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  margin-top: .05rem;
+}
+
+.portal-banner-info .portal-banner-icon { color: #67e8f9; }
+.portal-banner-warning .portal-banner-icon { color: #fcd34d; }
+.portal-banner-critical .portal-banner-icon { color: #fda4af; }
+
+.portal-banner-message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.portal-banner-close {
+  flex-shrink: 0;
+  margin: -.25rem -.4rem -.25rem 0;
+  border-radius: .375rem;
+  padding: 0 .5rem;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  color: inherit;
+  opacity: .75;
+  background: transparent;
+  cursor: pointer;
+}
+
+.portal-banner-close:hover,
+.portal-banner-close:focus-visible {
+  opacity: 1;
+  background: rgb(255 255 255 / .08);
+}
