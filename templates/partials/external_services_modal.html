@@ -1,0 +1,75 @@
+{# Settings > External services, as a modal any admin page can open:
+   an element with data-external-services-open (value: the service to focus, optional),
+   or window.vodumExternalServices.open({focus: "tmdb"}). See static/js/external-services.js. #}
+<div id="vodum-external-services-modal" data-external-services-modal role="dialog" aria-modal="true"
+     aria-labelledby="vodum-external-services-title" aria-hidden="true"
+     data-status-url="{{ url_for('settings_external_services_status') }}"
+     data-state-configured="{{ t('external_services.state.configured') }}" data-state-ok="{{ t('external_services.state.ok') }}"
+     data-state-invalid="{{ t('external_services.state.invalid') }}" data-state-missing="{{ t('external_services.state.missing') }}"
+     data-state-unavailable="{{ t('external_services.state.unavailable') }}" data-state-testing="{{ t('external_services.state.testing') }}"
+     data-keep-hint="{{ t('external_services.keep_hint') }}" data-from-environment="{{ t('external_services.from_environment') }}"
+     data-saved="{{ t('external_services.saved') }}" data-failed="{{ t('external_services.save_failed') }}"
+     class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-0 sm:p-4">
+  <form data-external-services-form novalidate
+        class="vodum-modal-viewport flex h-[100dvh] w-full max-w-xl flex-col overflow-hidden rounded-none border border-slate-700 bg-slate-900 shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-xl">
+    <div class="flex shrink-0 items-start justify-between gap-4 border-b border-slate-800 px-4 py-4 sm:px-6 sm:py-5">
+      <div>
+        <h3 id="vodum-external-services-title" class="text-lg font-semibold text-white">{{ t("external_services.title") }}</h3>
+        <p class="text-xs text-slate-400 mt-1">{{ t("external_services.help") }}</p>
+      </div>
+      <button type="button" data-vodum-modal-close data-external-services-close
+              class="text-slate-400 hover:text-white text-xs leading-none">{{ t("common.close") }}</button>
+    </div>
+    <div class="vodum-modal-scroll flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+      <p data-external-services-conflict hidden
+         class="mb-4 rounded-lg border border-amber-800/60 bg-amber-950/20 p-3 text-sm text-amber-200">{{ t("collections.legacy_key_conflict") }}</p>
+      <div class="divide-y divide-slate-800">
+        {% for service, field, label, create_url, create_label in [
+          ('tmdb', 'tmdb', 'collections.tmdb_key', 'https://www.themoviedb.org/settings/api', 'collections.tmdb_create_key'),
+          ('myanimelist', 'myanimelist', 'collections.myanimelist_key', 'https://myanimelist.net/apiconfig/create', 'collections.myanimelist_create_key'),
+          ('omdb', 'omdb', 'external_services.omdb_key', 'https://www.omdbapi.com/apikey.aspx', 'external_services.omdb_create_key'),
+          ('fanart', 'fanart', 'external_services.fanart_key', 'https://fanart.tv/get-an-api-key/', 'external_services.fanart_create_key')
+        ] %}
+        <div class="py-4 first:pt-0 last:pb-0" data-external-service="{{ service }}"
+             data-test-url="{{ url_for('settings_external_services_test', service=service) }}">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <label for="vodum-external-{{ service }}" class="text-sm font-medium text-slate-200">{{ t(label) }}</label>
+            <span data-external-state class="px-2 py-0.5 rounded-full text-[11px] bg-slate-800 text-slate-400"></span>
+          </div>
+          <p class="text-xs text-slate-400 mb-2">{{ t("external_services.used_by." ~ service) }}</p>
+          <div class="flex">
+            {# A masked text field, not type="password": browsers and password managers then do not offer to fill or save it. #}
+            <input id="vodum-external-{{ service }}" name="{{ field }}" type="text"
+                   autocomplete="off" autocapitalize="off" maxlength="1024" spellcheck="false"
+                   data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"
+                   style="-webkit-text-security: disc"
+                   class="min-w-0 flex-1 bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100">
+          </div>
+          <div class="mt-1 flex flex-wrap justify-between gap-2 text-xs">
+            <span data-external-note class="text-slate-500"></span>
+            <a href="{{ create_url }}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{{ t(create_label) }}</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <p data-external-services-message class="mt-4 text-sm" role="status" aria-live="polite" hidden></p>
+    </div>
+    <div class="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 sm:py-4">
+      {# One button tests every key: the typed one, else the saved one. #}
+      <button type="button" data-external-test-all
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-600 bg-slate-800 text-sm text-slate-100 hover:bg-slate-700 hover:border-primary disabled:opacity-50 disabled:cursor-wait">
+        <svg data-external-test-icon class="w-4 h-4 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
+        {{ t("external_services.test") }}
+      </button>
+      <div class="flex items-center gap-2">
+        <button type="button" data-vodum-modal-close data-external-services-close
+                class="px-4 py-2 rounded-lg border border-slate-700 bg-slate-900 text-sm text-slate-200 hover:bg-slate-800">{{ t("common.close") }}</button>
+        <button type="submit" data-external-services-save
+                class="px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-sm text-white">{{ t("external_services.save") }}</button>
+      </div>
+    </div>
+  </form>
+</div>
+{% from "partials/external_services_button.html" import external_services_button with context %}
+<template id="vodum-external-services-button">{{ external_services_button() }}</template>
+<script src="{{ url_for('static', filename='js/external-services.js', v=g.app_version|default('dev')) }}"></script>

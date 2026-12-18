@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% set active_page = 'servers' %}
+{% set active_tab = 'servers' %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/servers-page.css', v=g.app_version|default('dev')) }}">{% endblock %}
+
+{% block title %}{{ t("servers") }} - VODUM{% endblock %}
+{% block header_title %}{{ t("servers") }}{% endblock %}
+{% block header_subtitle %}{{ t("servers_libraries_subtitle") }}{% endblock %}
+
+{% block content %}
+
+{% include "servers/servers_nav.html" with context %}
+
+{% set first_setup = servers|length == 0 %}
+
+{% if first_setup %}
+
+<div class="max-w-5xl mx-auto">
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8">
+    <h1 class="text-2xl font-bold mb-3">{{ t("servers_welcome") }}</h1>
+
+    <p class="text-slate-400 mb-8">
+      {{ t("servers_first_setup_intro") }}
+    </p>
+
+    <div class="grid md:grid-cols-2 gap-6">
+
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-6">
+        <h2 class="text-lg font-semibold mb-2">{{ t("servers_add_first") }}</h2>
+
+        <p class="text-sm text-slate-400 mb-6">
+          {{ t("servers_connect_help") }}
+        </p>
+
+        <form method="post" action="{{ url_for('server_create') }}"
+              class="grid grid-cols-1 gap-3 text-sm">
+
+          <label class="flex flex-col">
+            URL*
+            <input
+                type="url"
+                name="url"
+                required
+                placeholder="http://192.168.1.100:32400"
+                autocomplete="url" data-server-url
+                spellcheck="false"
+                class="mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm"
+            >
+
+            <span class="mt-1 text-xs text-slate-500">
+              {{ t("servers_connection_examples") }}<br>{{ t("server_auto_detection") }}
+            </span>
+          </label>
+
+          <label class="flex flex-col">
+            {{ t("server_credential") }}*
+            <div class="relative"><input type="password" name="token" required autocomplete="new-password" data-server-secret
+                   class="mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-xs w-full pr-10"><button type="button" data-server-secret-toggle aria-label="{{ t('server_secret_visibility') }}" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2">👁</button></div>
+          </label>
+
+          <button class="mt-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-sm">
+            {{ t("add_server") }}
+          </button>
+
+        </form>
+        {% if plex_suggestions_deferred %}
+          {% include "servers/_plex_suggestions_loader.html" %}
+        {% endif %}
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-6">
+        <h2 class="text-lg font-semibold mb-2">{{ t("servers_restore_title") }}</h2>
+
+        <p class="text-sm text-slate-400 mb-6">
+          {{ t("servers_restore_help") }}
+        </p>
+
+        <a href="{{ url_for('backup_page') }}"
+           class="inline-flex items-center justify-center w-full px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white">
+           {{ t("restore_backup") }}
+        </a>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{% else %}
+
+{% set known_lanes = ['plex', 'jellyfin', 'radarr', 'sonarr', 'seerr'] %}
+{% set request_lanes = ['radarr', 'sonarr', 'seerr'] %}
+{% set other_lanes = [] %}
+{% for s in servers %}{% if s.type not in known_lanes and s.type not in other_lanes %}{% if other_lanes.append(s.type) %}{% endif %}{% endif %}{% endfor %}
+{% set media_lanes = ['plex', 'jellyfin'] + other_lanes %}
+{% set active_servers = servers | rejectattr('id', 'in', deleting_server_ids or []) | list %}
+{% set offline_servers = active_servers | selectattr('status', 'equalto', 'down') | list %}
+{% set unconfigured_arrs = active_servers | selectattr('type', 'in', ['sonarr', 'radarr']) | rejectattr('requests_configured') | list %}
+
+{% macro type_icon(kind, size_class='') -%}
+<span class="servers-type-icon {{ size_class }}" aria-hidden="true">{{ {'plex': 'P', 'jellyfin': 'J', 'radarr': 'R', 'sonarr': 'S', 'seerr': 'Se'}.get(kind, (kind or '?')[:1] | upper) }}</span>
+{%- endmacro %}
+
+{% macro server_card(s) %}
+    {% set is_deleting = deleting_server_ids is defined and s.id in deleting_server_ids %}
+    <a href="{% if not is_deleting %}{{ url_for('server_detail', server_id=s.id) }}{% else %}#{% endif %}"
+       class="servers-card relative overflow-hidden bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col gap-2 text-sm w-full {% if s.status == 'down' and not is_deleting %}servers-card-offline{% endif %} {% if not is_deleting %}hover:bg-slate-800 transition cursor-pointer{% else %}cursor-not-allowed opacity-80{% endif %}"
+       data-server-type="{{ s.type }}"
+       {% if is_deleting %}onclick="return false;" aria-disabled="true"{% endif %}>
+
+      {% if is_deleting %}
+      <div class="absolute inset-x-0 top-0 z-10 bg-red-700/90 text-white text-[11px] font-semibold uppercase tracking-wide px-3 py-1 text-center">
+        {{ t("servers_deleting") }}...
+      </div>
+      <div class="absolute inset-0 bg-red-950/10 z-0 pointer-events-none"></div>
+      {% endif %}
+
+      <div class="relative z-[1] flex items-center justify-between gap-2 {% if is_deleting %}mt-5{% endif %}">
+        <div class="min-w-0 font-semibold break-words">{{ s.name }}</div>
+
+        {% if is_deleting %}
+          <span class="shrink-0 px-2 py-0.5 rounded-full bg-red-900/50 text-red-200 text-[10px]">{{ t("servers_deleting") }}</span>
+        {% elif s.status == 'up' %}
+          <span class="shrink-0 px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300 text-[10px]">{{ t("online") }}</span>
+        {% elif s.status == 'down' %}
+          <span class="shrink-0 px-2 py-0.5 rounded-full bg-rose-900/40 text-rose-300 text-[10px]">{{ t("offline") }}</span>
+        {% else %}
+          <span class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">{{ t("unknown") }}</span>
+        {% endif %}
+      </div>
+
+      <div class="relative z-[1] text-[11px] text-slate-400 leading-tight break-all">
+        {{ s.url or s.public_url or s.local_url or t("url_not_defined") }}
+      </div>
+
+      {% if s.type not in ['radarr', 'sonarr', 'seerr'] %}
+      <div class="relative z-[1] text-[11px] text-slate-400 leading-tight">
+        {{ s.libraries_count }} {{ t("libraries") }} · {{ s.users_count }} {{ t("users") }}
+      </div>
+      {% endif %}
+
+      {% if s.server_version %}
+      <div class="relative z-[1] text-[11px] text-slate-500 leading-tight">
+        {{ t("version") }}: {{ s.server_version }}
+      </div>
+      {% endif %}
+      {% if s.type in ['sonarr', 'radarr'] and not s.requests_configured %}
+      <p role="status" class="rounded-lg border border-rose-500/50 bg-rose-950/50 p-2 text-xs text-rose-200">{{ t('arr_requests_configuration_notice') }}</p>
+      {% endif %}
+    </a>
+{% endmacro %}
+
+<div class="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-6 items-start">
+
+<div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 min-h-[320px] h-full">
+    <h2 class="text-sm font-semibold mb-3">{{ t("add_server") }}</h2>
+
+    <form method="post" action="{{ url_for('server_create') }}"
+          class="grid grid-cols-1 gap-3 text-sm">
+
+      <label class="flex flex-col">
+        URL*
+        <input
+            type="url"
+            name="url"
+            required
+            placeholder="http://192.168.1.100:32400"
+            autocomplete="url" data-server-url
+            spellcheck="false"
+            class="mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm"
+        >
+
+        <span class="mt-1 text-xs text-slate-500">
+          {{ t("servers_connection_examples") }}<br>{{ t("server_auto_detection") }}
+        </span>
+      </label>
+
+      <label class="flex flex-col">
+        {{ t("server_credential") }}*
+        <div class="relative"><input type="password" name="token" required autocomplete="new-password" data-server-secret
+               class="mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-xs w-full pr-10"><button type="button" data-server-secret-toggle aria-label="{{ t('server_secret_visibility') }}" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2">👁</button></div>
+      </label>
+
+      <button class="mt-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-sm">
+        {{ t("add_server") }}
+      </button>
+
+    </form>
+  </div>
+
+  <div class="servers-side min-w-0">
+  {% if plex_suggestions_deferred %}
+    {% include "servers/_plex_suggestions_loader.html" %}
+  {% endif %}
+
+    <section class="servers-overview bg-slate-900 border border-slate-800 rounded-2xl p-4" aria-labelledby="servers-overview-title">
+      <h2 id="servers-overview-title" class="text-sm font-semibold mb-3">{{ t("servers_overview_title") }}</h2>
+      <div class="servers-overview-tiles">
+        {% for kind in known_lanes + other_lanes %}
+          {% set lane = servers | selectattr('type', 'equalto', kind) | list %}
+          {% if lane %}
+          {% set lane_up = lane | selectattr('status', 'equalto', 'up') | list | length %}
+          {% set lane_down = lane | selectattr('status', 'equalto', 'down') | list | length %}
+          {% set lane_unknown = lane | length - lane_up - lane_down %}
+          <a href="#servers-lane-{{ kind }}" class="servers-tile servers-kind-{{ kind if kind in known_lanes else 'other' }}">
+            <span class="servers-tile-name">{{ type_icon(kind, 'servers-type-icon-sm') }} {{ t(kind) }}</span>
+            <span class="servers-tile-count">{{ lane | length }}</span>
+            <span class="servers-tile-status">
+              {% if lane_up %}<span class="text-emerald-300">{{ lane_up }} {{ t("online") }}</span>{% endif %}
+              {% if lane_down %}{% if lane_up %} · {% endif %}<span class="text-rose-300">{{ lane_down }} {{ t("offline") }}</span>{% endif %}
+              {% if lane_unknown %}{% if lane_up or lane_down %} · {% endif %}<span class="text-slate-400">{{ lane_unknown }} {{ t("unknown") }}</span>{% endif %}
+            </span>
+          </a>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <ul class="servers-alerts">
+        {% for s in offline_servers %}
+        <li><a href="{{ url_for('server_detail', server_id=s.id) }}" class="servers-alert servers-alert-offline">
+          <span aria-hidden="true">●</span>
+          <span class="min-w-0"><strong>{{ s.name }}</strong> · {{ t(s.type) }} · {{ t("offline") }}</span>
+          <span class="servers-alert-go">{{ t("open") }} →</span>
+        </a></li>
+        {% endfor %}
+        {% for s in unconfigured_arrs %}
+        <li><a href="{{ url_for('server_detail', server_id=s.id) }}" class="servers-alert servers-alert-warning">
+          <span aria-hidden="true">▲</span>
+          <span class="min-w-0"><strong>{{ s.name }}</strong> · {{ t(s.type) }} · {{ t("servers_overview_requests_not_configured") }}</span>
+          <span class="servers-alert-go">{{ t("open") }} →</span>
+        </a></li>
+        {% endfor %}
+        {% if not offline_servers and not unconfigured_arrs %}
+        <li class="servers-alert servers-alert-ok"><span aria-hidden="true">✓</span><span>{{ t("servers_overview_all_ok") }}</span></li>
+        {% endif %}
+      </ul>
+    </section>
+  </div>
+</div>
+
+{% for family_key, family_lanes in [('servers_family_media', media_lanes), ('servers_family_requests', request_lanes)] %}
+  {% set family_servers = servers | selectattr('type', 'in', family_lanes) | list %}
+  {% if family_servers %}
+  <h2 class="servers-family">{{ t(family_key) }} <span>· {{ family_servers | length }}</span></h2>
+  <div class="servers-lanes">
+    {% for kind in family_lanes %}
+      {% set lane = servers | selectattr('type', 'equalto', kind) | list %}
+      {% if lane %}
+      {% set lane_down = lane | selectattr('status', 'equalto', 'down') | list | length %}
+      <section id="servers-lane-{{ kind }}" class="servers-lane servers-kind-{{ kind if kind in known_lanes else 'other' }}" aria-label="{{ t(kind) }}">
+        <div class="servers-lane-label">
+          <div class="servers-lane-name">{{ type_icon(kind) }} <span>{{ t(kind) }}</span> <span class="servers-lane-badge">{{ lane | length }}</span></div>
+          {% if lane_down %}<div class="servers-lane-count text-rose-300">{{ lane_down }} {{ t("offline") }}</div>{% endif %}
+          {% if kind == 'seerr' %}<p class="servers-lane-help">{{ t("seerr_connection_help") }}</p>
+          {% elif kind in ['sonarr', 'radarr'] %}<p class="servers-lane-help">{{ t("arr_connection_help") }}</p>{% endif %}
+        </div>
+        <div class="servers-lane-cards">
+          {% for s in lane %}{{ server_card(s) }}{% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}
+
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/pages/servers-create.js', v=g.app_version|default('dev')) }}"></script>{% endblock %}

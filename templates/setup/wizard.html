@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="{{ active_lang or 'en' }}" data-theme="{{ ui_theme|default('classic') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ copy.title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/vodum.css', v=g.app_version|default('dev')) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=g.app_version|default('dev')) }}">
+  {% include "partials/ui_theme_head.html" %}
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  {% if request.args.get('resume') in ('plex', 'wizard') %}
+  <script>history.replaceState({}, document.title, {{ url_for('setup_wizard')|tojson }});</script>
+  {% endif %}
+  <main class="max-w-4xl mx-auto px-4 py-10">
+    <header class="mb-8">
+      <div class="flex items-center justify-between gap-4 mb-3">
+        <div>
+          <div class="text-xs uppercase tracking-[0.25em] text-indigo-400">{{ t("app_name") }}</div>
+          <h1 class="text-2xl font-bold">{{ copy.title }}</h1>
+        </div>
+        <form method="post" action="{{ url_for('set_language') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ url_for('setup_wizard') }}">
+          <select name="lang" onchange="this.form.submit()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+            {% for code, name in languages.items() %}
+              <option value="{{ code }}" {% if code == active_lang %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      <ol class="flex flex-wrap gap-1.5 mb-3" aria-label="{{ copy.step }}">
+        {% for item in wizard_steps %}
+          <li class="rounded-full px-2.5 py-1 text-[11px] {% if item.current %}bg-indigo-600 text-white{% elif item.done %}bg-emerald-950/60 text-emerald-300{% else %}bg-slate-800 text-slate-400{% endif %}" {% if item.current %}aria-current="step"{% endif %}>
+            {{ t("wizard.step_start") if item.key == "start" else copy[item.key] }}{% if item.optional %}<span class="opacity-70"> · {{ t("wizard.optional") }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+      <div class="flex justify-between text-xs text-slate-400 mb-2">
+        <span>{{ copy.step }} {{ step_position }} / {{ total_steps }}</span>
+        <span>{{ copy.saved }}</span>
+      </div>
+      <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div class="h-full bg-indigo-500 transition-all" style="width: {{ (step_position / total_steps * 100)|round }}%"></div>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div role="{{ 'alert' if category == 'error' else 'status' }}" class="mb-4 rounded-lg border p-3 text-sm {% if category == 'error' %}border-rose-700 bg-rose-950/30 text-rose-200{% else %}border-emerald-700 bg-emerald-950/30 text-emerald-200{% endif %}">{{ t(message) }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <section data-wizard-step="{{ step }}" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 shadow-2xl">
+      {% if step == 1 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.new }} / {{ copy.restore }}</h2>
+        <p class="text-sm text-slate-400 mb-6">{{ t("wizard.mode_intro") }}</p>
+        {% if restore_status == "running" %}
+        <div role="status" class="rounded-lg border border-indigo-700 bg-indigo-950/30 p-4 mb-6 text-sm text-indigo-200">
+          {{ t("wizard.restore_running") }}
+          <form method="post" class="mt-3">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <button name="action" value="refresh" class="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-sm">{{ t("wizard.restore_refresh") }}</button>
+          </form>
+        </div>
+        {% elif restore_status == "failed" %}
+        <div role="alert" class="rounded-lg border border-rose-700 bg-rose-950/30 p-4 mb-6 text-sm text-rose-200">{{ t("wizard.restore_failed").replace("{error}", restore_error or "?") }}</div>
+        {% endif %}
+        {% if restore_status != "running" %}
+        <form method="post" enctype="multipart/form-data" class="grid md:grid-cols-2 gap-4">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button name="action" value="continue" class="rounded-xl border border-indigo-700 bg-indigo-950/30 hover:bg-indigo-900/40 p-6 text-left">
+            <span class="block font-semibold">{{ copy.new }}</span>
+            <span class="block text-xs text-slate-400 mt-2">{{ t("wizard.fresh_hint") }}</span>
+          </button>
+          <div class="rounded-xl border border-slate-700 p-6">
+            <div class="font-semibold mb-3">{{ copy.restore }}</div>
+            <input type="file" name="backup_file" accept=".zip,.sqlite,.db" class="block w-full text-xs text-slate-400 mb-4">
+            <button name="action" value="restore" class="w-full px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm">{{ copy.restore }}</button>
+          </div>
+        </form>
+        {% endif %}
+
+      {% elif step == 2 %}
+        <h2 class="text-xl font-semibold mb-2">{{ t("wizard.admin_question") }} <span class="ml-1 rounded-md bg-amber-950/30 px-2 py-0.5 text-[11px] font-medium text-amber-300">{{ t("wizard.required_badge") }}</span></h2>
+        <p class="text-sm text-slate-400 mb-6">{{ t("wizard.admin_intro") }}</p>
+        {% if admin_missing %}
+          <div role="alert" class="mb-4 rounded-lg border border-amber-700 bg-amber-950/30 p-3 text-sm text-amber-200">{{ t("wizard.admin_missing") }}</div>
+        {% endif %}
+        {% if admin_method %}
+          <form method="post" class="mb-4 rounded-xl border border-emerald-800 bg-emerald-950/20 p-4">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <div class="text-xs text-slate-400">{{ t("wizard.admin_current") }}</div>
+            <div class="mt-1 font-medium text-emerald-200">{{ t("wizard.admin_method_" ~ admin_method) }}{% if settings.admin_email %} · {{ settings.admin_email }}{% endif %}</div>
+            <div class="flex justify-between gap-3 pt-4">
+              <button name="action" value="back" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">{{ copy.back }}</button>
+              <button name="action" value="keep_admin" class="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-sm">{{ t("wizard.admin_keep") }}</button>
+            </div>
+          </form>
+          <details class="rounded-xl border border-slate-700 p-4">
+            <summary class="cursor-pointer text-sm font-medium text-slate-300">{{ t("wizard.admin_change") }}</summary>
+            <p class="mt-3 text-xs text-amber-300">{{ t("wizard.admin_change_warning") }}</p>
+        {% endif %}
+        <form method="post" class="space-y-4 {% if admin_method %}mt-4{% endif %}" data-admin-auth-choice>
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <div class="grid gap-3 md:grid-cols-3">
+            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 p-4">
+              <input type="radio" name="admin_auth_method" value="plex" required class="mt-0.5 h-4 w-4">
+              <span><span class="block font-medium">{{ t("wizard_admin_use_plex") }}</span><span class="mt-1 block text-xs text-slate-400">{{ t("wizard_admin_use_plex_help") }}</span></span>
+            </label>
+            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 p-4">
+              <input type="radio" name="admin_auth_method" value="jellyfin" required class="mt-0.5 h-4 w-4">
+              <span><span class="block font-medium">{{ t("wizard_admin_use_jellyfin") }}</span><span class="mt-1 block text-xs text-slate-400">{{ t("wizard_admin_use_jellyfin_help") }}</span></span>
+            </label>
+            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 p-4">
+              <input type="radio" name="admin_auth_method" value="local" required class="mt-0.5 h-4 w-4">
+              <span><span class="block font-medium">{{ t("wizard_admin_use_local") }}</span><span class="mt-1 block text-xs text-slate-400">{{ t("wizard_admin_use_local_help") }}</span></span>
+            </label>
+          </div>
+          <p class="text-sm text-slate-400">{{ t("wizard_admin_more_servers_help") }}</p>
+          <label class="hidden block text-sm" data-jellyfin-admin-fields>{{ t("jellyfin_admin_server_url") }}
+            <input type="url" name="jellyfin_admin_url" placeholder="http://192.168.1.100:8096" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+          </label>
+          <div class="hidden space-y-4 rounded-xl border border-slate-700 p-4" data-local-admin-fields>
+          <label class="block text-sm">{{ t("auth.admin_email") }}
+            <input name="email" type="email" required value="{{ settings.admin_email or '' }}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+          </label>
+          <div class="grid md:grid-cols-2 gap-4">
+            <label class="block text-sm">{{ t("auth.password") }}
+              <input name="password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+            </label>
+            <label class="block text-sm">{{ t("confirm_password") }}
+              <input name="confirm_password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+            </label>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+            <label class="flex items-start gap-3 text-sm cursor-pointer">
+              <input type="checkbox" name="admin_totp_enabled" value="1" data-wizard-totp-toggle class="mt-0.5 w-4 h-4 rounded border-slate-600 bg-slate-800">
+              <span>
+                <span class="block text-slate-200">{{ t("two_factor_auth") }}</span>
+                <span class="block text-xs text-slate-500 mt-1">{{ t("wizard_totp_help") }}</span>
+              </span>
+            </label>
+            <div class="hidden" data-wizard-totp-fields><div class="flex flex-col md:flex-row gap-4 items-start">
+              <div class="rounded-lg bg-white p-2 inline-block"><div id="wizard-totp-qr" class="w-[180px] h-[180px]"></div></div>
+              <div class="space-y-3">
+                <p class="text-xs text-slate-400">{{ t("totp_qr_help") }}</p>
+                <div>
+                  <div class="text-xs text-slate-400 mb-1">{{ t("wizard.totp_manual") }}</div>
+                  <code class="block text-xs text-emerald-300 break-all">{{ wizard_totp_secret }}</code>
+                </div>
+                <label class="block text-sm">{{ t("wizard.totp_code_label") }}
+                  <input name="totp_code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+                </label>
+              </div>
+              <code id="wizard-totp-uri" class="hidden">{{ wizard_totp_uri }}</code>
+            </div></div>
+          </div>
+          </div>
+          {% include "setup/_nav.html" %}
+        </form>
+        {% if admin_method %}</details>{% endif %}
+        <script src="{{ url_for('static', filename='vendor/qrcode/qrcode.min.js', v=g.app_version|default('dev')) }}"></script>
+        <script>
+          (() => {
+            const form = document.querySelector('[data-admin-auth-choice]');
+            const localFields = form?.querySelector('[data-local-admin-fields]');
+            const jellyfinFields = form?.querySelector('[data-jellyfin-admin-fields]');
+            const sync = () => {
+              const choice = form?.querySelector('[name="admin_auth_method"]:checked')?.value;
+              const local = choice === 'local';
+              jellyfinFields?.classList.toggle('hidden', choice !== 'jellyfin');
+              jellyfinFields?.querySelectorAll('input').forEach(input => { input.required = choice === 'jellyfin'; input.disabled = choice !== 'jellyfin'; });
+              localFields?.classList.toggle('hidden', !local);
+              localFields?.querySelectorAll('input').forEach((input) => {
+                input.disabled = !local;
+                if (input.name === 'email' || input.name === 'password' || input.name === 'confirm_password') input.required = local;
+              });
+            };
+            form?.querySelectorAll('[name="admin_auth_method"]').forEach((radio) => radio.addEventListener('change', sync));
+            sync();
+          })();
+        </script>
+
+      {% elif step == 3 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.localization }}</h2>
+        <p class="text-sm text-slate-400 mb-6">{{ t("wizard.general_intro") }}</p>
+        <form method="post" class="space-y-4">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <label class="block text-sm">{{ t("language") }}
+            <select name="language" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+              {% for code, name in languages.items() %}<option value="{{ code }}" {% if code == active_lang %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+          </label>
+          <div class="block text-sm" data-timezone-picker data-search-placeholder="{{ t('timezone_search_placeholder') }}">
+            <label for="wizard-timezone">{{ t("timezone") }}</label>
+            <select id="wizard-timezone" name="timezone" required data-timezone-select data-wizard-timezone {% if not timezone_configured %}data-detect="1"{% endif %} class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+              {% for zone in timezone_choices %}<option value="{{ zone }}" {% if zone == (settings.timezone or 'Europe/Paris') %}selected{% endif %}>{{ zone }}</option>{% endfor %}
+            </select>
+            <span class="block text-xs text-slate-500 mt-1">{{ t("wizard.timezone_help") }}</span>
+          </div>
+          <label class="block text-sm">{{ t("settings_ui_theme") }}
+            <select name="ui_theme" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+              {% for theme in ui_themes or ['classic'] %}<option value="{{ theme }}" {% if theme == (ui_theme or 'classic') %}selected{% endif %}>{{ t("ui_theme." ~ theme) }}</option>{% endfor %}
+            </select>
+          </label>
+          {% include "setup/_nav.html" %}
+        </form>
+
+      {% elif step == 4 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.servers }} <span class="ml-1 rounded-md bg-amber-950/30 px-2 py-0.5 text-[11px] font-medium text-amber-300">{{ t("wizard.required_badge") }}</span></h2>
+        <p class="text-sm text-slate-400 mb-6">{{ t("wizard.servers_intro") }}</p>
+        {% if servers %}
+        <div class="space-y-2 mb-6">
+          {% for server in servers %}
+            <div class="flex justify-between rounded-lg bg-slate-950 border border-slate-800 px-4 py-3 text-sm">
+              <span>{{ server.name }} <span class="text-slate-500">· {{ t(server.type) }}</span></span>
+              {% if server.wizard_validated %}
+                <span class="text-emerald-300">✓ {{ t("wizard.server_ready") }}</span>
+              {% else %}
+                <span class="text-amber-300">{{ t("wizard.not_validated") }}</span>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if plex_suggestions %}
+          {% set plex_suggestions_return_to = "wizard" %}
+          {% include "servers/_plex_suggestions.html" %}
+        {% elif not (plex_auth_identity and plex_auth_identity.is_active) %}
+          <form method="post" action="{{ url_for('plex_auth_wizard_link_start') }}" class="mb-2">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="role" value="discovery">
+            <button class="w-full px-4 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-semibold">{{ t("wizard.plex_find_servers") }}</button>
+          </form>
+          <p class="mb-6 text-xs text-slate-500">{{ t("wizard.plex_find_servers_help") }}</p>
+        {% endif %}
+        {% set manual_collapsed = plex_suggestions or servers %}
+        {% if manual_collapsed %}<details class="mb-6 rounded-xl border border-slate-700 p-4"><summary class="cursor-pointer text-sm font-medium text-indigo-300">{{ t("wizard.manual_server_more") }}</summary>
+        {% else %}<div class="mb-6 rounded-xl border border-slate-700 p-4"><div class="text-sm font-medium text-slate-200">{{ t("wizard.manual_server_title") }}</div>{% endif %}
+        <form method="post" autocomplete="off" class="mt-4 grid gap-4">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="text" name="wizard_fake_username" autocomplete="username" tabindex="-1" aria-hidden="true" class="hidden">
+          <input type="password" name="wizard_fake_password" autocomplete="current-password" tabindex="-1" aria-hidden="true" class="hidden">
+          <label class="text-sm">{{ t("wizard.server_url") }}
+            <input id="wizard_server_url" name="media_server_base_address" type="url" required value="" readonly
+                   placeholder="http://192.168.1.100:32400"
+                   autocomplete="new-password" autocapitalize="none" spellcheck="false"
+                   data-lpignore="true" data-1p-ignore="true"
+                   class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+          </label>
+          <label class="text-sm">{{ t("wizard.server_key") }}
+            <input id="wizard_server_token" name="media_server_access_token" type="password" required value="" readonly
+                   autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
+                   data-lpignore="true" data-1p-ignore="true"
+                   class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+            <span class="block text-xs text-slate-500 mt-1">{{ t("wizard.server_detect_help") }}</span>
+          </label>
+          <ul class="text-xs text-indigo-300 space-y-1">
+            <li>{{ t("wizard.server_key_help_jellyfin") }}</li>
+            <li>{{ t("wizard.server_key_help_plex") }}</li>
+          </ul>
+          <button name="action" value="add_server" class="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-sm">{{ t("wizard.test_add_server") }}</button>
+        </form>
+        {% if manual_collapsed %}</details>{% else %}</div>{% endif %}
+        <form id="wizard-servers-continue" method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}">{% include "setup/_nav.html" %}</form>
+
+      {% elif step == 5 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.communications }}</h2>
+        <p class="text-sm text-slate-400 mb-6">{{ t("wizard.communications_intro") }}</p>
+        <form method="post" autocomplete="off" class="space-y-5">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <div class="rounded-xl border border-slate-700 p-5">
+            <label class="flex items-center gap-3 font-semibold">
+              <input type="checkbox" name="mailing_enabled" value="1" data-wizard-channel="email" {% if communication_settings.mailing_enabled %}checked{% endif %}> {{ t("email") }}
+            </label>
+            <div class="grid md:grid-cols-2 gap-4 mt-4" data-wizard-channel-fields="email">
+              <label class="text-sm">{{ t("smtp_server") }}<input name="smtp_host" value="{{ communication_settings.smtp_host or '' }}" placeholder="smtp.example.com" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+              <label class="text-sm">{{ t("smtp_port") }}<input name="smtp_port" type="number" value="{{ communication_settings.smtp_port or 587 }}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+              <label class="text-sm">{{ t("username") }}<input name="smtp_user" value="{{ communication_settings.smtp_user or '' }}" autocomplete="off" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+              <label class="text-sm">{{ t("smtp_auth_method") }}
+                {% set wizard_smtp_auth_method = communication_settings.smtp_auth_method or 'password' %}
+                <select name="smtp_auth_method" data-wizard-smtp-auth-select class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+                  <option value="password" {% if wizard_smtp_auth_method != 'oauth2' %}selected{% endif %}>{{ t("smtp_auth_password") }}</option>
+                  <option value="oauth2" {% if wizard_smtp_auth_method == 'oauth2' %}selected{% endif %}>{{ t("smtp_auth_oauth2") }}</option>
+                </select>
+              </label>
+              <label class="text-sm" data-wizard-smtp-auth="password">{{ t("auth.password") }}<input name="smtp_pass" type="password" autocomplete="new-password" placeholder="{% if communication_settings.smtp_pass_configured %}{{ t('migration_keep_existing_secret') }}{% endif %}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+              <label class="text-sm" data-wizard-smtp-auth="oauth2">{{ t("smtp_oauth_access_token") }}<input name="smtp_oauth_access_token" type="password" autocomplete="new-password" placeholder="{% if communication_settings.smtp_oauth_access_token_configured %}{{ t('migration_keep_existing_secret') }}{% endif %}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+              <label class="text-sm md:col-span-2">{{ t("wizard.sender_address") }}<input name="mail_from" type="email" value="{{ communication_settings.mail_from or '' }}" placeholder="vodum@example.com" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+              <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="smtp_tls" value="1" {% if communication_settings.smtp_tls %}checked{% endif %}> {{ t("wizard.use_tls") }}</label>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-700 p-5">
+            <label class="flex items-center gap-3 font-semibold">
+              <input type="checkbox" name="discord_enabled" value="1" data-wizard-channel="discord" {% if communication_settings.discord_enabled %}checked{% endif %}> Discord
+            </label>
+            <label class="block text-sm mt-4" data-wizard-channel-fields="discord">{{ t("discord_bot_token") }}
+              <input name="discord_bot_token" type="password" autocomplete="new-password" placeholder="{% if communication_settings.discord_bot_token_configured %}{{ t('migration_keep_existing_secret') }}{% else %}{{ t('discord_bot_token') }}{% endif %}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+            </label>
+          </div>
+          <label class="block text-sm" data-wizard-channel-fields="both">{{ t("wizard.channels_behavior") }}
+            <select name="notifications_send_mode" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+              <option value="first" {% if communication_settings.notifications_send_mode != 'all' %}selected{% endif %}>{{ t("wizard.channel_first") }}</option>
+              <option value="all" {% if communication_settings.notifications_send_mode == 'all' %}selected{% endif %}>{{ t("wizard.channel_all") }}</option>
+            </select>
+          </label>
+          <div class="flex justify-between gap-3 mt-6">
+            <button name="action" value="back" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">{{ copy.back }}</button>
+            <div class="flex gap-3">
+              <button name="action" value="skip" formnovalidate class="px-4 py-2 rounded-lg bg-slate-700 text-sm">{{ copy.skip }}</button>
+              <button name="action" value="test_email" data-wizard-channel-fields="email" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm">{{ t("wizard.send_test_email") }}</button>
+              <button name="action" value="save_communications" class="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-sm">{{ t("wizard.save_and_continue") }}</button>
+            </div>
+          </div>
+        </form>
+
+      {% elif step == 6 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.messages }}</h2>
+        <p class="text-sm text-slate-400 mb-6">{{ t("wizard.templates_intro") }}</p>
+        <div class="space-y-3">
+          {% for template in wizard_templates %}
+            <details class="rounded-xl border border-slate-700 bg-slate-950/40">
+              <summary class="cursor-pointer p-4 flex justify-between gap-3">
+                <span class="font-semibold">{{ template.name }}</span>
+                <span class="{% if template.enabled %}text-emerald-300{% else %}text-slate-500{% endif %}">{{ t('enabled') if template.enabled else t('disabled') }}</span>
+              </summary>
+              <form method="post" class="p-4 pt-0 space-y-3">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="template_id" value="{{ template.id }}">
+                <label class="flex gap-2 text-sm"><input type="checkbox" name="enabled" value="1" {% if template.enabled %}checked{% endif %}> {{ t("wizard.enable_message") }}</label>
+                <label class="block text-sm">{{ t("subject") }}<input name="subject" required value="{{ template.subject }}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+                <label class="block text-sm">{{ t("message") }}<textarea name="body" required rows="9" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">{{ template.body }}</textarea></label>
+                <button name="action" value="save_template" class="px-4 py-2 rounded-lg bg-indigo-700 text-sm">{{ t("wizard.save_message") }}</button>
+              </form>
+            </details>
+          {% else %}
+            <div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4 text-sm text-amber-200">{{ t("wizard.templates_unavailable") }}</div>
+          {% endfor %}
+        </div>
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <div class="flex justify-between gap-3 mt-6">
+            <button name="action" value="back" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">{{ copy.back }}</button>
+            <div class="flex gap-3"><button name="action" value="skip" class="px-4 py-2 rounded-lg bg-slate-700 text-sm">{{ copy.skip }}</button><button name="action" value="continue" class="px-4 py-2 rounded-lg bg-indigo-700 text-sm">{{ copy.continue }}</button></div>
+          </div>
+        </form>
+
+      {% elif step == 7 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.subscriptions }}</h2>
+        <p class="text-sm text-slate-400 mb-2">{{ t("wizard.plans_intro") }}</p>
+        {% if subscription_templates and not (subscription_templates|selectattr("is_enabled")|list) %}<p class="text-sm text-amber-300 mb-4">{{ t("wizard.plans_bundled_help") }}</p>{% else %}<div class="mb-4"></div>{% endif %}
+        <div class="space-y-3">
+          {% for template in subscription_templates %}
+            {% set streams = template.simple_policies.get('max_streams_per_user') %}{% set ips = template.simple_policies.get('max_ips_per_user') %}{% set bitrate = template.simple_policies.get('max_bitrate_kbps') %}{% set devices = template.simple_policies.get('device_allowlist') %}
+            <details class="rounded-lg bg-slate-950 border border-slate-800 p-4 text-sm"><summary class="cursor-pointer flex justify-between items-center gap-4"><span class="font-medium">{{ template.name }} {% if template.is_enabled %}<span class="ml-1 rounded-md bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-300">{{ t('enabled') }}</span>{% else %}<span class="ml-1 rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">{{ t('disabled') }}</span>{% endif %}</span><span class="flex items-center gap-3 text-slate-400">{% if template.notes %}<span class="hidden md:inline text-xs">{{ template.notes }}</span> · {% endif %}{{ t('lifetime_subscription') if template.is_lifetime else (template.duration_days ~ ' ' ~ t('days')) }} · {{ t('edit') }}{% if not template.is_enabled %}<button form="wizard-enable-plan-{{ template.id }}" name="action" value="enable_subscription" class="rounded-lg bg-indigo-700 hover:bg-indigo-600 px-3 py-1 text-xs text-white">{{ t('wizard.plan_enable') }}</button>{% endif %}</span></summary>
+              {% if not template.is_enabled %}<form id="wizard-enable-plan-{{ template.id }}" method="post" class="hidden"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="template_id" value="{{ template.id }}"></form>{% endif %}
+              <form method="post" class="mt-4 grid md:grid-cols-2 gap-4" data-wizard-plan-form>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="template_id" value="{{ template.id }}">
+                <label>{{ t('name') }}<input name="name" required value="{{ template.name }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-3 py-2"></label><label data-wizard-duration>{{ t('duration_days') }}<input name="duration_days" type="number" min="1" value="{{ template.duration_days or 30 }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-3 py-2"></label>
+                <label class="md:col-span-2">{{ t('notes') }}<input name="notes" value="{{ template.notes or '' }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-3 py-2"></label><label>{{ t('subscription_value') }}<input name="subscription_value" type="number" min="0" step="any" value="{{ template.subscription_value or 0 }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-3 py-2"></label>
+                <div class="flex flex-wrap gap-4 items-center"><label class="flex gap-2"><input type="checkbox" name="is_default" value="1" {% if template.is_default %}checked{% endif %}> {{ t('set_as_default') }}</label><label class="flex gap-2"><input type="checkbox" name="is_enabled" value="1" {% if template.is_enabled %}checked{% endif %}> {{ t('enabled') }}</label><label class="flex gap-2"><input type="checkbox" name="is_lifetime" value="1" data-wizard-lifetime {% if template.is_lifetime %}checked{% endif %}> {{ t('lifetime_subscription') }}</label></div>
+                <details class="md:col-span-2 border border-slate-800 rounded p-3"><summary class="cursor-pointer">{{ t('subscription_plan_rules') }}</summary><div class="mt-3 grid md:grid-cols-2 gap-3">
+                  <div><label class="flex gap-2"><input type="checkbox" name="streams_enabled" value="1" {% if streams %}checked{% endif %}> {{ t('subscription_limit_streams') }}</label><input name="streams_max" type="number" min="1" value="{{ streams.max if streams else 2 }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-2 py-1"><select name="streams_selector" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-2 py-1">{% for value in ['kill_newest','kill_oldest','kill_transcoding_first'] %}<option value="{{ value }}" {% if streams and streams.selector == value %}selected{% endif %}>{{ t('policies_selector_kill_oldest') if value == 'kill_oldest' else (t('policies_selector_kill_transcoding') if value == 'kill_transcoding_first' else t('policies_selector_kill_newest')) }}</option>{% endfor %}</select></div>
+                  <div><label class="flex gap-2"><input type="checkbox" name="ips_enabled" value="1" {% if ips %}checked{% endif %}> {{ t('subscription_ip_addresses') }}</label><input name="ips_max" type="number" min="1" value="{{ ips.max if ips else 1 }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-2 py-1"><select name="ips_selector" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-2 py-1">{% for value in ['kill_newest','kill_oldest','kill_transcoding_first'] %}<option value="{{ value }}" {% if ips and ips.selector == value %}selected{% endif %}>{{ t('policies_selector_kill_oldest') if value == 'kill_oldest' else (t('policies_selector_kill_transcoding') if value == 'kill_transcoding_first' else t('policies_selector_kill_newest')) }}</option>{% endfor %}</select><label class="mt-1 flex gap-2"><input type="checkbox" name="ips_lan" value="1" {% if ips and ips.allow_local_ip %}checked{% endif %}> {{ t('policies_allow_local_ip') }}</label></div>
+                  <div><label class="flex gap-2"><input type="checkbox" name="bitrate_enabled" value="1" {% if bitrate %}checked{% endif %}> {{ t('bitrate') }}</label><input name="bitrate_max" type="number" min="1" value="{{ bitrate.max_kbps if bitrate else 20000 }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-2 py-1"></div>
+                  <div><label class="flex gap-2"><input type="checkbox" name="devices_enabled" value="1" {% if devices %}checked{% endif %}> {{ t('subscription_allowed_devices') }}</label><input name="devices_allowed" value="{{ devices.allowed|join(', ') if devices else '' }}" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded px-2 py-1"></div>
+                </div></details>
+                <button name="action" value="save_subscription" class="md:col-span-2 px-4 py-2 rounded bg-indigo-700">{{ t('save') }}</button>
+              </form>
+            </details>
+          {% endfor %}
+        </div>
+        <details class="mt-4 rounded-xl border border-indigo-700/60 bg-indigo-950/10 p-4" {% if not subscription_templates %}open{% endif %}>
+        <summary class="cursor-pointer text-sm font-medium text-indigo-300">{{ t("wizard.create_plan_title") }}</summary>
+        <form method="post" class="mt-4 grid md:grid-cols-2 gap-4" data-wizard-plan-form>
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="template_id" value="">
+          <label class="text-sm">{{ t("wizard.plan_name") }}<input name="name" required placeholder="{{ t('wizard.plan_name_placeholder') }}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+          <label class="text-sm" data-wizard-duration>{{ t("wizard.duration_days") }}<input name="duration_days" type="number" min="1" value="30" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+          <label class="text-sm md:col-span-2">{{ t("notes") }}<input name="notes" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+          <label class="text-sm">{{ t("subscription_value") }}<input name="subscription_value" type="number" min="0" step="any" value="0" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+          <div class="flex flex-wrap items-center gap-4 text-sm"><label class="flex gap-2"><input type="checkbox" name="is_default" value="1"> {{ t("set_as_default") }}</label><label class="flex gap-2"><input type="checkbox" name="is_enabled" value="1" checked> {{ t("enabled") }}</label><label class="flex gap-2"><input type="checkbox" name="is_lifetime" value="1" data-wizard-lifetime> {{ t("lifetime_subscription") }}</label></div>
+          <details class="md:col-span-2 rounded-lg border border-slate-700 p-4"><summary class="cursor-pointer font-medium">{{ t("subscription_plan_rules") }}</summary>
+            <div class="mt-4 grid md:grid-cols-2 gap-4 text-sm">
+              <div class="rounded border border-slate-800 p-3"><label class="flex gap-2 font-medium"><input type="checkbox" name="streams_enabled" value="1"> {{ t("subscription_limit_streams") }}</label><input name="streams_max" type="number" min="1" value="2" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2"><select name="streams_selector" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2"><option value="kill_newest">{{ t("policies_selector_kill_newest") }}</option><option value="kill_oldest">{{ t("policies_selector_kill_oldest") }}</option><option value="kill_transcoding_first">{{ t("policies_selector_kill_transcoding") }}</option></select></div>
+              <div class="rounded border border-slate-800 p-3"><label class="flex gap-2 font-medium"><input type="checkbox" name="ips_enabled" value="1"> {{ t("subscription_ip_addresses") }}</label><input name="ips_max" type="number" min="1" value="1" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2"><select name="ips_selector" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2"><option value="kill_newest">{{ t("policies_selector_kill_newest") }}</option><option value="kill_oldest">{{ t("policies_selector_kill_oldest") }}</option><option value="kill_transcoding_first">{{ t("policies_selector_kill_transcoding") }}</option></select><label class="mt-2 flex gap-2"><input type="checkbox" name="ips_lan" value="1"> {{ t("policies_allow_local_ip") }}</label></div>
+              <div class="rounded border border-slate-800 p-3"><label class="flex gap-2 font-medium"><input type="checkbox" name="bitrate_enabled" value="1"> {{ t("bitrate") }}</label><input name="bitrate_max" type="number" min="1" value="20000" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2"></div>
+              <div class="rounded border border-slate-800 p-3"><label class="flex gap-2 font-medium"><input type="checkbox" name="devices_enabled" value="1"> {{ t("subscription_allowed_devices") }}</label><input name="devices_allowed" placeholder="{{ t('subscription_devices_placeholder') }}" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2"></div>
+            </div>
+          </details>
+          <button name="action" value="save_subscription" class="md:col-span-2 px-4 py-2 rounded-lg bg-indigo-700 text-sm">{{ t("wizard.create_subscription") }}</button>
+        </form>
+        </details>
+        <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><div class="flex justify-between gap-3 mt-6"><button name="action" value="back" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">{{ copy.back }}</button><div class="flex gap-3"><button name="action" value="skip" class="px-4 py-2 rounded-lg bg-slate-700 text-sm">{{ copy.skip }}</button><button name="action" value="continue" class="px-4 py-2 rounded-lg bg-indigo-700 text-sm">{{ copy.continue }}</button></div></div></form>
+
+      {% elif step == 8 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.subscription_settings }}</h2>
+        <p class="text-sm text-slate-400 mb-6">{{ t("wizard.expiration_intro") }}</p>
+        <form method="post" class="space-y-4">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <div class="grid md:grid-cols-2 gap-4">
+            <label class="text-sm">{{ t("wizard.reminder_delay") }}<input name="reminder_days" type="number" min="0" value="{{ settings.reminder_days if settings.reminder_days is not none else 7 }}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+            <label class="text-sm">{{ t("wizard.pre_expired_delay") }}<input name="preavis_days" type="number" min="0" value="{{ settings.preavis_days if settings.preavis_days is not none else 30 }}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+            <label class="text-sm">{{ t("subscription_expiration_behavior") }}<select name="expiry_mode" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"><option value="disable" {% if settings.expiry_mode == 'disable' %}selected{% endif %}>{{ t("wizard.expiry_disable") }}</option><option value="warn_only" {% if settings.expiry_mode == 'warn_only' %}selected{% endif %}>{{ t("wizard.warn_only") }}</option><option value="none" {% if settings.expiry_mode == 'none' %}selected{% endif %}>{{ t("wizard.no_action") }}</option></select></label>
+            {% if communications_available %}
+              <label class="text-sm">{{ t("wizard.min_kills") }}<input name="min_kills" type="number" min="1" value="{{ settings.usage_risk_min_kills_before_suggestion or 3 }}" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+            {% endif %}
+          </div>
+          <label class="flex gap-2 text-sm"><input type="checkbox" name="usage_risk_enabled" value="1" {% if settings.usage_risk_enabled %}checked{% endif %}> {{ t("wizard.enable_usage_risk") }}</label>
+          {% if communications_available %}
+            <label class="flex gap-2 text-sm"><input type="checkbox" name="upgrade_suggestions" value="1" {% if settings.usage_risk_send_upgrade_suggestions %}checked{% endif %}> {{ t("wizard.enable_upgrade_suggestions") }}</label>
+          {% endif %}
+          <div class="flex justify-between gap-3 pt-4">
+            <button name="action" value="back" formnovalidate class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">{{ copy.back }}</button>
+            <div class="flex gap-3"><button name="action" value="skip" formnovalidate class="px-4 py-2 rounded-lg bg-slate-700 text-sm">{{ copy.skip }}</button><button name="action" value="continue" class="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-sm">{{ copy.continue }}</button></div>
+          </div>
+        </form>
+
+      {% elif step == 9 %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.assignment }}</h2>
+        {% if sync_running %}<div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4 text-sm text-amber-200 mb-5">{{ t("wizard.sync_running") }}</div>{% endif %}
+        <p class="text-sm text-slate-400 mb-3">{{ t("wizard.imported_users_available") }} {{ user_count }}</p>
+        <div class="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-xs text-amber-200 mb-5">{{ t("wizard.limits_apply_now") }}</div>
+        <form method="post" class="space-y-4">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <label class="block text-sm">{{ t("subscription") }}
+            <select name="template_id" required class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+              <option value="">{{ t("wizard.choose_subscription") }}</option>
+              {% for template in subscription_templates if template.is_enabled %}<option value="{{ template.id }}">{{ template.name }}</option>{% endfor %}
+            </select>
+          </label>
+          {% if wizard_users %}<label class="flex items-center gap-3 px-3 text-sm text-slate-300"><input type="checkbox" data-wizard-select-all> {{ t("wizard.select_all") }}</label>{% endif %}
+          <div class="max-h-80 overflow-y-auto rounded-xl border border-slate-700 divide-y divide-slate-800">
+            {% for user in wizard_users %}
+              <label class="flex items-center justify-between gap-4 p-3 text-sm hover:bg-slate-800/50">
+                <span class="flex items-center gap-3"><input type="checkbox" name="user_ids" value="{{ user.id }}"><span>{{ user.username or user.email or ('User #' ~ user.id) }}</span></span>
+                <span class="text-xs text-slate-500">{{ user.subscription_name or t("wizard.no_subscription") }}</span>
+              </label>
+            {% else %}<div class="p-4 text-sm text-slate-400">{{ t("wizard.no_users") }}</div>{% endfor %}
+          </div>
+          <button name="action" value="assign_subscriptions" class="w-full px-4 py-2 rounded-lg bg-indigo-700 text-sm" {% if not wizard_users %}disabled{% endif %}>{{ t("wizard.assign_selected_users") }}</button>
+        </form>
+        <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><div class="flex justify-between gap-3 mt-6"><button name="action" value="back" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">{{ copy.back }}</button><div class="flex gap-3"><button name="action" value="skip" class="px-4 py-2 rounded-lg bg-slate-700 text-sm">{{ copy.skip }}</button><button name="action" value="continue" class="px-4 py-2 rounded-lg bg-indigo-700 text-sm">{{ copy.continue }}</button></div></div></form>
+
+      {% else %}
+        <h2 class="text-xl font-semibold mb-2">{{ copy.summary }}</h2>
+        <p class="text-sm text-slate-400">{{ t("wizard.summary_later_intro") }}</p>
+        <div class="grid md:grid-cols-2 gap-6 my-6 text-sm">
+          <div>
+            <h3 class="text-xs uppercase tracking-[0.25em] text-slate-400 mb-2">{{ t("wizard.summary_title_done") }}</h3>
+            <ul class="divide-y divide-slate-800">
+              {% for item in summary.done %}<li class="py-2"><span class="text-emerald-300">✓</span> {{ item }}</li>{% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h3 class="text-xs uppercase tracking-[0.25em] text-slate-400 mb-2">{{ t("wizard.summary_title_later") }}</h3>
+            <ul class="divide-y divide-slate-800">
+              {% for item in summary.later %}<li class="py-2"><span class="text-amber-300">•</span> {{ item.label }}<a href="{{ item.url }}" class="block text-xs text-indigo-300 hover:text-indigo-200">{{ t("wizard.summary_configure_link") }} →</a></li>
+              {% else %}<li class="py-2 text-slate-400">{{ t("wizard.summary_nothing_later") }}</li>{% endfor %}
+            </ul>
+          </div>
+        </div>
+        {% if summary.limits_warning %}<div class="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-xs text-amber-200 mb-6">{{ t("wizard.limits_apply_now") }}</div>{% endif %}
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <div class="flex items-center justify-between gap-3">
+            <button name="action" value="back" class="px-4 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">{{ copy.back }}</button>
+            <button name="action" value="finish" class="px-4 py-3 rounded-lg bg-indigo-700 hover:bg-indigo-600 font-semibold">{{ copy.finish }}</button>
+          </div>
+        </form>
+      {% endif %}
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/timezone-picker.js', v=g.app_version|default('dev')) }}"></script>
+  <script src="{{ url_for('static', filename='js/pages/setup-wizard.js', v=g.app_version|default('dev')) }}"></script>
+</body>
+</html>
+
+

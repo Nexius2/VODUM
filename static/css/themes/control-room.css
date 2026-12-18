@@ -1,0 +1,346 @@
+/* VODUM admin theme: Control room (graphite, mono, square).
+   Loaded only when Settings > General > Interface theme is "control-room".
+   It only redefines Tailwind variables and a few shared rules: templates are
+   unchanged, and the Classic theme (no file loaded) stays the reference.
+   Fonts are self-hosted (SIL OFL 1.1, see static/fonts/<family>/OFL.txt). */
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-ext-500-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-ext-600-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-ext-700-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/ibm-plex-sans-condensed/ibm-plex-sans-condensed-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-ext-500-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-ext-600-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-ext-700-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/ibm-plex-mono/ibm-plex-mono-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+
+html[data-theme="control-room"]{
+  color-scheme:dark;
+  --font-sans:"IBM Plex Sans Condensed",ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji";
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --color-slate-50:#f3f6f5;
+  --color-slate-100:#e4eae7;
+  --color-slate-200:#d0d8d5;
+  --color-slate-300:#b4bdba;
+  --color-slate-400:#8b9592;
+  --color-slate-500:#6b7573;
+  --color-slate-600:#4a5252;
+  --color-slate-700:#2f3535;
+  --color-slate-800:#1d2121;
+  --color-slate-900:#0f1111;
+  --color-slate-950:#0a0b0b;
+  --color-gray-50:#f3f6f5;
+  --color-gray-100:#e4eae7;
+  --color-gray-200:#d0d8d5;
+  --color-gray-300:#b4bdba;
+  --color-gray-400:#8b9592;
+  --color-gray-500:#6b7573;
+  --color-gray-600:#4a5252;
+  --color-gray-700:#2f3535;
+  --color-gray-800:#1d2121;
+  --color-gray-900:#0f1111;
+  --color-gray-950:#0a0b0b;
+  --color-indigo-50:#f3f6f5;
+  --color-indigo-100:#e4eae7;
+  --color-indigo-200:#c9d3d0;
+  --color-indigo-300:#aab5b2;
+  --color-indigo-400:#8b9592;
+  --color-indigo-500:#6b7573;
+  --color-indigo-600:#535c5a;
+  --color-indigo-700:#404846;
+  --color-indigo-800:#2a3030;
+  --color-indigo-900:#1a1e1e;
+  --color-indigo-950:#111414;
+  --color-violet-950:#242c29;
+  --color-blue-50:#f0f6f8;
+  --color-blue-100:#deebf0;
+  --color-blue-200:#c4dde6;
+  --color-blue-300:#9cc9d9;
+  --color-blue-400:#62acc6;
+  --color-blue-500:#2195b5;
+  --color-blue-600:#047d9a;
+  --color-blue-700:#016b84;
+  --color-blue-800:#02576c;
+  --color-blue-900:#024a5c;
+  --color-blue-950:#092e39;
+  --color-primary:#ff4b37;
+  --color-primary-dark:#e03a27;
+  --radius-xs:0;--radius-sm:0;--radius-md:0;--radius-lg:0;--radius-xl:0;--radius-2xl:0;--radius-3xl:0;
+}
+html[data-theme="control-room"] :where(td,th,.tabular-nums){font-variant-numeric:tabular-nums}
+/* Small upper-case labels read like a control desk. Secondary accents
+   (indigo) become neutral steel so information never looks like an alarm:
+   red is kept for the primary action and the active item. Blue becomes a
+   muted signal cyan so action buttons and "running" states stay distinct
+   from neutral (idle, disabled) ones. */
+html[data-theme="control-room"] .uppercase{font-family:var(--font-mono);letter-spacing:.08em}
+html[data-theme="control-room"] main h1{font-weight:500;letter-spacing:-.01em}
+html[data-theme="control-room"] main h2{font-family:var(--font-mono);font-weight:500;font-size:.8rem;text-transform:uppercase;letter-spacing:.12em}
+/* Sidebar: active item = left tally light. */
+html[data-theme="control-room"] #desktopSidebar nav a.text-primary,
+html[data-theme="control-room"] #mobileMenuNav a.text-primary{color:var(--color-slate-100);box-shadow:inset 2px 0 0 var(--color-primary)}
+html[data-theme="control-room"] .flatpickr-calendar{background:var(--color-slate-900)!important;border-color:var(--color-slate-800)!important;border-radius:0!important}
+html[data-theme="control-room"] .flatpickr-day.selected,
+html[data-theme="control-room"] .flatpickr-day.startRange,
+html[data-theme="control-room"] .flatpickr-day.endRange{background:var(--color-primary)!important;border-color:var(--color-primary)!important}
+html[data-theme="control-room"] .flatpickr-day.today{border-color:var(--color-primary)!important}
+html[data-theme="control-room"] .flatpickr-day:hover{background:color-mix(in oklab,var(--color-primary) 18%,transparent)!important}
+
+/* Mobile dock: the active tab and keyboard focus use the theme accent */
+html[data-theme="control-room"] .admin-dock [aria-current=page],
+html[data-theme="control-room"] .admin-dock [aria-expanded=true]{color:var(--color-primary);background:color-mix(in oklab,var(--color-primary) 14%,transparent)}
+html[data-theme="control-room"] .admin-shell :is(a,button,input,select,summary):focus-visible{outline-color:var(--color-primary)}
+
+/* Native form controls: focus outline and checkbox/radio colour follow the theme */
+html[data-theme="control-room"]{accent-color:var(--color-primary)}
+:where(html[data-theme="control-room"]) :where(input,select,textarea,button,a,summary,[tabindex]):focus-visible{outline-color:var(--color-primary)}
+
+/* BEGIN GENERATED COLOURS (tools/theme_colors.py) */
+html[data-theme="control-room"]{
+  --vc-020617:#050807;
+  --vc-020617-a20:rgba(5,8,7,0.2);
+  --vc-020617-a38:rgba(5,8,7,0.38);
+  --vc-020617-a40:rgba(5,8,7,0.4);
+  --vc-020617-a42:rgba(5,8,7,0.42);
+  --vc-020617-a60:rgba(5,8,7,0.6);
+  --vc-020617-a62:rgba(5,8,7,0.62);
+  --vc-020617-a65:rgba(5,8,7,0.65);
+  --vc-020617-a68:rgba(5,8,7,0.68);
+  --vc-020617-a70:rgba(5,8,7,0.7);
+  --vc-020617-a72:rgba(5,8,7,0.72);
+  --vc-020617-a79:rgba(5,8,7,0.788235);
+  --vc-020617-a82:rgba(5,8,7,0.82);
+  --vc-020617-a84:rgba(5,8,7,0.84);
+  --vc-020617-a86:rgba(5,8,7,0.86);
+  --vc-020617-a88:rgba(5,8,7,0.88);
+  --vc-020617-a90:rgba(5,8,7,0.9);
+  --vc-020617-a94:rgba(5,8,7,0.94);
+  --vc-020617-a96:rgba(5,8,7,0.96);
+  --vc-070e1d:#0c0f0e;
+  --vc-080f1e:#0d100f;
+  --vc-091223:#101312;
+  --vc-0a1020:#0f1211;
+  --vc-0b1120:#0f1211;
+  --vc-0b1220:#101312;
+  --vc-0b1222:#101312;
+  --vc-0b1324:#111413;
+  --vc-0b1424:#121514;
+  --vc-0b1425-a96:rgba(18,21,20,0.960784);
+  --vc-0c1424:#121514;
+  --vc-0d1727:#151817;
+  --vc-0e1729:#151817;
+  --vc-0f172a:#151918;
+  --vc-0f172a-a18:rgba(21,25,24,0.18);
+  --vc-0f172a-a2:rgba(21,25,24,0.02);
+  --vc-0f172a-a5:rgba(21,25,24,0.05);
+  --vc-0f172a-a8:rgba(21,25,24,0.08);
+  --vc-0f172a-a90:rgba(21,25,24,0.9);
+  --vc-10172a:#151918;
+  --vc-10192b:#171a19;
+  --vc-10192b-a90:rgba(23,26,25,0.901961);
+  --vc-10192c:#171a19;
+  --vc-101a2e:#181b1a;
+  --vc-101b2e:#181c1b;
+  --vc-111827:#161918;
+  --vc-111a2e:#181c1a;
+  --vc-111b32:#191d1c;
+  --vc-111d30-a96:rgba(26,30,29,0.960784);
+  --vc-111d31:#1a1e1d;
+  --vc-111f34:#1c201f;
+  --vc-121b30:#191d1c;
+  --vc-121d31:#1a1e1d;
+  --vc-131e33:#1c1f1e;
+  --vc-141e30:#1b1f1e;
+  --vc-141f32:#1c201f;
+  --vc-152136:#1e2221;
+  --vc-16213a:#1f2322;
+  --vc-171a34:#1a1e1d;
+  --vc-17213a:#1f2322;
+  --vc-172237:#1f2322;
+  --vc-172239:#202422;
+  --vc-172338:#202423;
+  --vc-17243a:#212524;
+  --vc-182239:#202423;
+  --vc-182339:#212423;
+  --vc-191a33:#1a1e1d;
+  --vc-192339:#212523;
+  --vc-1a2540:#232726;
+  --vc-1b2440:#232725;
+  --vc-1c2940:#262a29;
+  --vc-1d2140:#212524;
+  --vc-1d2940:#262a29;
+  --vc-1e1b4b:#1e2523;
+  --vc-1e293b:#262a28;
+  --vc-1e293b-a45:rgba(38,42,40,0.45);
+  --vc-1e293b-a60:rgba(38,42,40,0.6);
+  --vc-1e293b-a70:rgba(38,42,40,0.7);
+  --vc-1e293b-a85:rgba(38,42,40,0.85);
+  --vc-22304a:#2d3130;
+  --vc-242443:#252928;
+  --vc-24253f:#252928;
+  --vc-24263f:#262a28;
+  --vc-25243e:#252927;
+  --vc-252d46:#2b2f2e;
+  --vc-253047:#2d3130;
+  --vc-253148:#2e3231;
+  --vc-26213d:#232726;
+  --vc-263147:#2e3231;
+  --vc-263249:#2f3332;
+  --vc-26324a:#2f3332;
+  --vc-26334a:#303433;
+  --vc-26344b:#313533;
+  --vc-27324e:#303433;
+  --vc-27364c:#323635;
+  --vc-28334a:#303433;
+  --vc-28334b:#303433;
+  --vc-292042:#242827;
+  --vc-29374e:#343836;
+  --vc-2a2f5a:#2e3633;
+  --vc-2b3750:#343837;
+  --vc-2b3a57:#373b3a;
+  --vc-2b3b54:#373c3a;
+  --vc-2c3951:#363a39;
+  --vc-2d3952:#363a39;
+  --vc-2e2547:#292d2c;
+  --vc-303b50:#383c3b;
+  --vc-30405a:#3c413f;
+  --vc-312e81:#373f3c;
+  --vc-322640:#292d2c;
+  --vc-334155:#3d4140;
+  --vc-334155-a35:rgba(61,65,64,0.35);
+  --vc-33415b:#3e4241;
+  --vc-33435b:#3f4342;
+  --vc-34405a:#3d4140;
+  --vc-35425b:#3f4342;
+  --vc-363658:#373b3a;
+  --vc-37306b:#343d3a;
+  --vc-39435d:#414543;
+  --vc-394560:#424745;
+  --vc-3b4a66:#474b4a;
+  --vc-3b4a6b:#474c4a;
+  --vc-3e4a6b:#484c4b;
+  --vc-405673:#515654;
+  --vc-41405c:#404543;
+  --vc-4338ca:#515957;
+  --vc-443664:#39423f;
+  --vc-475569:#515554;
+  --vc-475569-a40:rgba(81,85,84,0.4);
+  --vc-4a426a:#464a49;
+  --vc-4b4f86:#4f5855;
+  --vc-4f46a5:#505957;
+  --vc-4f46e5:#5f6966;
+  --vc-4f4b82:#4d5553;
+  --vc-4f69ff:#76807d;
+  --vc-5145a7:#515a57;
+  --vc-52617c:#5d6260;
+  --vc-53647d:#606463;
+  --vc-596285:#616564;
+  --vc-6360ba:#67706d;
+  --vc-6366b2:#69726f;
+  --vc-6366f1:#757e7b;
+  --vc-6366f1-a10:rgba(117,126,123,0.1);
+  --vc-6366f1-a12:rgba(117,126,123,0.12);
+  --vc-6366f1-a14:rgba(117,126,123,0.14);
+  --vc-6366f1-a15:rgba(117,126,123,0.15);
+  --vc-6366f1-a18:rgba(117,126,123,0.18);
+  --vc-6366f1-a2:rgba(117,126,123,0.02);
+  --vc-6366f1-a22:rgba(117,126,123,0.22);
+  --vc-6366f1-a25:rgba(117,126,123,0.25);
+  --vc-6366f1-a35:rgba(117,126,123,0.35);
+  --vc-6366f1-a6:rgba(117,126,123,0.06);
+  --vc-6366f1-a60:rgba(117,126,123,0.6);
+  --vc-6366f1-a72:rgba(117,126,123,0.72);
+  --vc-6366f1-a75:rgba(117,126,123,0.75);
+  --vc-6366f1-a8:rgba(117,126,123,0.08);
+  --vc-64748b:#6f7472;
+  --vc-64748b-a15:rgba(111,116,114,0.15);
+  --vc-64748b-a35:rgba(111,116,114,0.35);
+  --vc-6860ad:#666f6c;
+  --vc-6961a7:#656f6c;
+  --vc-6f7e99:#7a7f7d;
+  --vc-6f819f:#7d8180;
+  --vc-718099:#7c807f;
+  --vc-73829b:#7e8281;
+  --vc-7565bd:#6e7875;
+  --vc-7570cd:#77807d;
+  --vc-7772b4:#757e7b;
+  --vc-78869f:#828785;
+  --vc-788ba9:#868b8a;
+  --vc-7985aa:#838886;
+  --vc-7b8ba6:#878b8a;
+  --vc-7d8ba5:#878c8a;
+  --vc-818cf8:#919b98;
+  --vc-8193b1:#8e9392;
+  --vc-8291ad:#8d9290;
+  --vc-8292ad:#8e9291;
+  --vc-8392aa:#8d9291;
+  --vc-8493ac:#8f9392;
+  --vc-8b5cf6:#7b8481;
+  --vc-8b5cf6-a22:rgba(123,132,129,0.22);
+  --vc-8b93b3:#919694;
+  --vc-8b9bb7:#979b9a;
+  --vc-8e9bb1:#979b9a;
+  --vc-8e9fbb:#9a9f9e;
+  --vc-91a0b9:#9ba09f;
+  --vc-94a3b8:#9ea3a1;
+  --vc-94a3b8-a18:rgba(158,163,161,0.18);
+  --vc-94a4bd:#9fa4a3;
+  --vc-9aa8bf:#a4a8a7;
+  --vc-9c8ced:#959f9c;
+  --vc-9eacc3:#a8acab;
+  --vc-a0afc4:#aaafad;
+  --vc-a4bfff:#b9c3c0;
+  --vc-a5a1d0:#a4a9a7;
+  --vc-a5a1e0:#a2aca9;
+  --vc-a5b4cc:#afb4b3;
+  --vc-a5b4fc:#b2bcb8;
+  --vc-a6b3c8:#afb3b2;
+  --vc-a78bfa:#9aa4a1;
+  --vc-a78bfa-a15:rgba(154,164,161,0.15);
+  --vc-a8b6d0:#b2b7b5;
+  --vc-a8b7d1:#b2b7b6;
+  --vc-a99cde:#a0aaa7;
+  --vc-a9a5e5:#a6b0ad;
+  --vc-aabbd1:#b6bab9;
+  --vc-aebdd1:#b8bdbb;
+  --vc-b3c0d7:#bcc0bf;
+  --vc-b6a7ed:#acb6b3;
+  --vc-b6c3d8:#bfc3c2;
+  --vc-b7aecf:#b0b5b4;
+  --vc-b7b5ef:#b5bfbc;
+  --vc-b8c7db:#c2c7c5;
+  --vc-b9b9d8:#b9bebc;
+  --vc-b9c6da:#c2c6c5;
+  --vc-bbb8fa:#b9c3c0;
+  --vc-bcb5fc:#b8c2be;
+  --vc-c4b5fd:#bac4c1;
+  --vc-c4c1f5:#c4c9c7;
+  --vc-c4d4ef:#cfd4d3;
+  --vc-c7c7e4:#c6cbca;
+  --vc-c7d2e5:#cfd2d1;
+  --vc-c7d2fe:#d0d5d4;
+  --vc-cbd5e1:#d2d4d4;
+  --vc-d2dcec:#d9dcdb;
+  --vc-d4c9ff:#ced3d1;
+  --vc-d4deed:#dbdedd;
+  --vc-d7dfed:#dcdfde;
+  --vc-dce5f5:#e2e5e4;
+  --vc-ddd6fe:#d8dddc;
+  --vc-ded8ff:#dadfdd;
+  --vc-e0e7ff:#e5e9e7;
+  --vc-e2ddff:#dee3e2;
+  --vc-e2e8f0:#e6e8e7;
+  --vc-e2e8f0-a70:rgba(230,232,231,0.7);
+  --vc-e4e1ff:#e1e6e5;
+  --vc-e4ebf8:#e9ebea;
+  --vc-e5e7eb:#e6e7e7;
+  --vc-f1efff:#eff2f1;
+  --vc-f1f5f9:#f4f5f4;
+}
+/* END GENERATED COLOURS */

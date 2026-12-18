@@ -1,0 +1,408 @@
+{% extends "base.html" %}
+{% set active_page = "migrations" %}
+
+{% block title %}{{ campaign.name }} - {{ app_brand_name }}{% endblock %}
+{% block header_title %}{{ campaign.name }}{% endblock %}
+{% block header_subtitle %}{{ campaign.source_name }} → {{ campaign.destination_name }}{% endblock %}
+
+{% set state_colors = {
+  "ready": "bg-emerald-950 text-emerald-300 border-emerald-800",
+  "already_present": "bg-blue-950 text-blue-300 border-blue-800",
+  "needs_completion": "bg-amber-950 text-amber-300 border-amber-800",
+  "excluded": "bg-slate-800 text-slate-400 border-slate-700",
+  "processing": "bg-blue-950 text-blue-300 border-blue-800",
+  "invite_sent": "bg-blue-950 text-blue-300 border-blue-800",
+  "credentials_sending": "bg-blue-950 text-blue-300 border-blue-800",
+  "credentials_to_send": "bg-amber-950 text-amber-300 border-amber-800",
+  "waiting_first_play": "bg-blue-950 text-blue-300 border-blue-800",
+  "active": "bg-emerald-950 text-emerald-300 border-emerald-800",
+  "moved": "bg-emerald-950 text-emerald-300 border-emerald-800",
+  "failed": "bg-red-950 text-red-300 border-red-800",
+  "rolled_back": "bg-slate-800 text-slate-300 border-slate-700"
+} %}
+{% set campaign_colors = {"draft":"bg-slate-800 text-slate-300 border-slate-700","scheduled":"bg-blue-950 text-blue-300 border-blue-800","running":"bg-blue-950 text-blue-300 border-blue-800","waiting_users":"bg-blue-950 text-blue-300 border-blue-800","paused":"bg-amber-950 text-amber-300 border-amber-800","needs_attention":"bg-red-950 text-red-300 border-red-800","completed":"bg-emerald-950 text-emerald-300 border-emerald-800"} %}
+{% set is_jellyfin = campaign.destination_type == "jellyfin" %}
+
+{% macro user_history(user) %}
+  <details class="mt-1 text-xs text-slate-500">
+    <summary class="cursor-pointer">{{ t("migration_user_details") }}</summary>
+    <div class="mt-1 space-y-1">
+      {% if user.email %}<div>{{ t("email") }} : {{ user.email }}</div>{% endif %}
+      {% if user.plex_invited_at %}<div>{{ t("migration_invited_at") }} : {{ user.plex_invited_at|tz }}</div>{% endif %}
+      {% if user.plex_last_checked_at %}<div>{{ t("migration_last_checked_at") }} : {{ user.plex_last_checked_at|tz }}</div>{% endif %}
+      {% if user.plex_accepted_at %}<div>{{ t("migration_accepted_at") }} : {{ user.plex_accepted_at|tz }}</div>{% endif %}
+      {% if user.plex_reminder_count %}<div>{{ t("migration_reminders_sent") }} : {{ user.plex_reminder_count }}</div>{% endif %}
+      {% if user.destination_created_at %}<div>{{ t("migration_destination_account_created") }} : {{ user.destination_created_at|tz }}</div>{% endif %}
+      {% if user.credentials_expires_at and user.has_credentials %}<div>{{ t("migration_credentials_expires_at") }} : {{ user.credentials_expires_at|tz }}</div>{% endif %}
+      {% if user.credentials_delivered_at %}<div>{{ t("migration_credentials_delivered") }} : {{ user.credentials_delivered_at|tz }}{% if user.credentials_delivery_channels %} ({{ user.credentials_delivery_channels }}){% endif %}</div>{% endif %}
+      {% if user.credentials_delivery_failed_at %}<div class="text-red-300">{{ t("migration_credentials_delivery_failed") }} : {{ user.credentials_delivery_error or "" }}</div>{% endif %}
+      {% if user.credentials_delivery_skipped_reason %}<div class="text-amber-300">{{ t("migration_credentials_delivery_skipped") }}</div>{% endif %}
+      {% if user.destination_validated_at %}<div>{{ t("migration_validated") }} : {{ user.destination_validated_at|tz }}{% if user.destination_validation_method == "first_activity" %} ({{ t("migration_validated_by_activity") }}){% endif %}</div>{% endif %}
+      {% if user.source_removal_available_at and not user.source_removed_at and campaign.intent == "move" %}<div>{{ t("migration_source_removal_available_at") }} : {{ user.source_removal_available_at|tz }}</div>{% endif %}
+      {% if user.source_removed_at %}<div>{{ t("migration_source_removed") }} : {{ user.source_removed_at|tz }}</div>{% endif %}
+      {% if user.source_restored_at %}<div>{{ t("migration_source_restored") }} : {{ user.source_restored_at|tz }}</div>{% endif %}
+      {% if user.destination_rolled_back_at %}<div>{{ t("migration_destination_rolled_back") }} : {{ user.destination_rolled_back_at|tz }}</div>{% endif %}
+      {% for error in [user.source_removal_job_error, user.source_restoration_job_error, user.destination_rollback_job_error] if error %}<div class="text-red-300">{{ error }}</div>{% endfor %}
+      {% if user.attempts %}<div>{{ t("migration_attempts") }} : {{ user.attempts }}</div>{% endif %}
+    </div>
+  </details>
+{% endmacro %}
+
+{% block content %}
+<div class="space-y-6 max-w-6xl">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <a href="{{ url_for('migrations_page') }}" class="text-sm text-indigo-300 hover:text-indigo-200">&lt;- {{ t("migrations") }}</a>
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="px-3 py-1 rounded-full border text-xs {{ campaign_colors.get(campaign.status, 'bg-slate-800 border-slate-700') }}">{{ t("migration_campaign_status." ~ campaign.status) }}</span>
+      {% if campaign.status in ("running", "scheduled", "waiting_users", "needs_attention") %}
+        <form method="post" action="{{ url_for('migration_campaign_pause', campaign_id=campaign.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm">{{ t("migration_pause_campaign") }}</button></form>
+      {% elif campaign.status == "paused" %}
+        <form method="post" action="{{ url_for('migration_campaign_resume', campaign_id=campaign.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="px-3 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-sm">{{ t("migration_resume_campaign") }}</button></form>
+      {% endif %}
+      <details class="relative">
+        <summary class="list-none cursor-pointer px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm" aria-label="{{ t('migration_more_actions') }}">⋯</summary>
+        <div class="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-xl text-sm">
+          <a href="{{ url_for('migration_campaign_report', campaign_id=campaign.id) }}" class="block px-3 py-2 rounded-lg hover:bg-slate-800">{{ t("migration_export_report") }}</a>
+          <a href="{{ url_for('migration_plan_export', campaign_id=campaign.id) }}" class="block px-3 py-2 rounded-lg hover:bg-slate-800">{{ t("migration_export_plan") }}</a>
+          {% if campaign.status != "draft" %}
+            <a href="#migration-undo" class="block px-3 py-2 rounded-lg hover:bg-slate-800 text-red-300">{{ t("migration_undo") }}</a>
+          {% else %}
+            <form method="post" action="{{ url_for('migration_draft_delete', campaign_id=campaign.id) }}" data-confirm="{{ t('migration_delete_draft_confirm') }}"
+                  data-confirm-title="{{ t('migration_delete_draft') }}" data-confirm-label="{{ t('migration_delete_draft') }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="confirm_delete" value="1">
+              <button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-red-300">{{ t("migration_delete_draft") }}</button>
+            </form>
+          {% endif %}
+        </div>
+      </details>
+    </div>
+  </div>
+
+{% if campaign.status == "draft" %}
+  {# ===================== Step 3 of the wizard ===================== #}
+  <ol class="grid grid-cols-3 gap-2 text-xs" aria-label="{{ t('migration_wizard_steps') }}">
+    <li class="px-3 py-2 rounded-lg border border-emerald-900 bg-slate-900 text-emerald-300">✓ 1. {{ t("migration_step_servers") }} · {{ campaign.source_name }} → {{ campaign.destination_name }}</li>
+    <li class="px-3 py-2 rounded-lg border border-emerald-900 bg-slate-900 text-emerald-300 flex justify-between gap-2"><span>✓ 2. {{ t("migration_step_libraries") }}</span><a href="{{ url_for('migration_draft_libraries', campaign_id=campaign.id) }}" class="underline text-slate-300 hover:text-white">{{ t("edit") }}</a></li>
+    <li class="px-3 py-2 rounded-lg border border-indigo-500 bg-indigo-950 text-indigo-200">3. {{ t("migration_step_users") }}</li>
+  </ol>
+
+  <form method="post" action="{{ url_for('migration_draft_prepare', campaign_id=campaign.id) }}" id="migration-prepare-form" class="space-y-6">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      {% set groups = [
+        ("ready", t("migration_group_ready")),
+        ("already_present", t("migration_group_already_present")|replace("{destination}", campaign.destination_name)),
+        ("blocked", t("migration_group_needs_completion")),
+      ] %}
+      {% for key, label in groups %}
+        {% set group_users = all_users | selectattr("base_eligibility", "equalto", key) | list %}
+        {% if group_users %}
+          <h2 class="font-semibold {{ 'mt-6' if not loop.first else '' }}">{{ label }} · {{ group_users|length }}</h2>
+          {% if key == "blocked" %}<p class="mt-1 text-xs text-slate-400">{{ t("migration_group_needs_completion_hint") }}</p>{% endif %}
+          {% if key == "already_present" %}<p class="mt-1 text-xs text-slate-400">{{ t("migration_group_already_present_hint") }}</p>{% endif %}
+          <div class="mt-2 divide-y divide-slate-800 border-t border-slate-800">
+            {% for user in group_users %}
+              {% set uid = user.vodum_user_id %}
+              <div class="py-2 flex flex-wrap items-center justify-between gap-3">
+                <label class="flex items-center gap-2 min-w-[220px]">
+                  <input type="hidden" name="user_listed_{{ uid }}" value="1">
+                  <input type="checkbox" name="user_include_{{ uid }}" value="1" data-migration-include class="rounded border-slate-700 bg-slate-950" {{ 'checked' if user.status != 'excluded' else '' }}>
+                  <span class="font-medium">{{ user.username or ("#" ~ uid) }}</span>
+                  {% if user.email %}<span class="text-xs text-slate-500">{{ user.email }}</span>{% endif %}
+                </label>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  {% if key == "blocked" %}
+                    {% for blocker in user.blockers %}
+                      {% if blocker in ("needs_email", "ambiguous_identity") and campaign.migration_mode != "direct_share" %}
+                        <label class="flex items-center gap-2">{{ t("migration_reason." ~ blocker) }}
+                          <input type="email" name="user_email_{{ uid }}" value="{{ user.email_override }}" placeholder="{{ t('email') }}" data-migration-fill class="w-56 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></label>
+                      {% elif blocker in ("needs_username", "username_conflict") %}
+                        <label class="flex items-center gap-2">{{ t("migration_reason." ~ blocker) }}
+                          <input type="text" name="user_username_{{ uid }}" value="{{ user.username_override }}" maxlength="100" placeholder="{{ t('migration_jellyfin_name') }}" data-migration-fill class="w-40 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></label>
+                      {% elif blocker == "needs_library_mapping" %}
+                        <a href="{{ url_for('migration_draft_libraries', campaign_id=campaign.id) }}" class="px-2 py-1 rounded border border-amber-800 bg-amber-950 text-amber-300 underline">{{ t("migration_reason.needs_library_mapping") }}</a>
+                      {% else %}
+                        <span class="px-2 py-1 rounded border border-amber-800 bg-amber-950 text-amber-300">{{ t("migration_reason." ~ blocker) }}</span>
+                      {% endif %}
+                    {% endfor %}
+                  {% else %}
+                    <span class="px-2 py-1 rounded border {{ state_colors.get(key, '') }}">{{ t("migration_state." ~ key) }}</span>
+                  {% endif %}
+                  {% if user.source_libraries %}
+                    <details class="relative">
+                      <summary class="cursor-pointer text-slate-400 underline">{{ t("migration_user_libraries") }}</summary>
+                      <div class="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-xl space-y-2">
+                        {% for source in user.source_libraries %}
+                          {% set selected_ids = user.library_mapping_overrides.get(source.source_library_id, source.destination_library_ids) %}
+                          <div><div class="text-slate-300 mb-1">{{ source.source_name }}</div>
+                            <input type="hidden" name="user_library_mapping_{{ source.source_library_id }}" value="" form="user-mapping-{{ user.id }}">
+                            {% for destination in destination_libraries %}
+                              <label class="mr-2 inline-flex items-center gap-1"><input type="checkbox" form="user-mapping-{{ user.id }}" name="user_library_mapping_{{ source.source_library_id }}" value="{{ destination.id }}" class="rounded border-slate-700 bg-slate-950" {{ 'checked' if destination.id in selected_ids else '' }}> {{ destination.name }}</label>
+                            {% endfor %}
+                          </div>
+                        {% endfor %}
+                        <p class="text-[11px] text-slate-500">{{ t("migration_mapping_override_hint") }}</p>
+                        <button form="user-mapping-{{ user.id }}" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">{{ t("migration_save_user_mapping") }}</button>
+                      </div>
+                    </details>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+      {% set without_access = all_users | selectattr("base_eligibility", "equalto", "excluded") | list %}
+      {% if without_access %}
+        <details class="mt-4 text-xs text-slate-400">
+          <summary class="cursor-pointer">{{ t("migration_group_nothing_to_migrate")|replace("{count}", without_access|length|string) }}</summary>
+          <p class="mt-2">{{ without_access | map(attribute='username') | join(', ') }}</p>
+        </details>
+      {% endif %}
+      {% if not all_users %}<p class="text-sm text-slate-500">{{ t("migration_no_source_users") }}</p>{% endif %}
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
+      <div>
+        <h2 class="font-semibold">{{ t("migration_source_question")|replace("{source}", campaign.source_name) }}</h2>
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+          <label class="flex gap-3 rounded-xl border border-slate-700 p-3" data-migration-choice>
+            <input type="radio" name="source_access" value="keep" class="mt-1" {{ 'checked' if campaign.intent == 'copy' else '' }}>
+            <span><span class="block font-medium">{{ t("migration_source_keep") }}</span><span class="block text-xs text-slate-400">{{ t("migration_source_keep_hint") }}</span></span>
+          </label>
+          <label class="flex gap-3 rounded-xl border border-slate-700 p-3" data-migration-choice>
+            <input type="radio" name="source_access" value="remove" class="mt-1" {{ 'checked' if campaign.intent != 'copy' else '' }}>
+            <span><span class="block font-medium">{{ t("migration_source_remove_before") }}
+              <input type="number" name="safety_delay_days" min="0" max="365" value="{{ campaign.safety_delay_days }}" class="w-16 mx-1 bg-slate-950 border border-slate-700 rounded px-2 py-0.5">
+              {{ t("migration_source_remove_after") }}</span>
+              <span class="block text-xs text-slate-400">{{ t("migration_source_remove_hint")|replace("{destination}", campaign.destination_name) }}</span></span>
+          </label>
+        </div>
+      </div>
+
+      {% if is_jellyfin %}
+      <div>
+        <h2 class="font-semibold">{{ t("migration_jellyfin_password_title") }}</h2>
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+          <label class="flex gap-3 rounded-xl border border-slate-700 p-3" data-migration-choice>
+            <input type="radio" name="jellyfin_delivery" value="email" class="mt-1" {{ 'checked' if campaign.jellyfin_auto_deliver_credentials else '' }}>
+            <span><span class="block font-medium">{{ t("migration_jellyfin_delivery_email") }}</span><span class="block text-xs text-slate-400">{{ t("migration_jellyfin_delivery_email_hint") }}</span></span>
+          </label>
+          <label class="flex gap-3 rounded-xl border border-slate-700 p-3" data-migration-choice>
+            <input type="radio" name="jellyfin_delivery" value="manual" class="mt-1" {{ 'checked' if not campaign.jellyfin_auto_deliver_credentials else '' }}>
+            <span><span class="block font-medium">{{ t("migration_jellyfin_delivery_manual") }}</span><span class="block text-xs text-slate-400">{{ t("migration_jellyfin_delivery_manual_hint") }}</span></span>
+          </label>
+        </div>
+      </div>
+      {% endif %}
+
+      <details class="text-sm" {{ 'open' if campaign.scheduled_at or campaign.jellyfin_password_strategy == 'admin_defined' else '' }}>
+        <summary class="cursor-pointer text-slate-300">{{ t("migration_advanced_options") }}</summary>
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <label><span class="block mb-1 text-slate-300">{{ t("migration_draft_name") }}</span><input name="name" value="{{ campaign.name }}" maxlength="160" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></label>
+          <label><span class="block mb-1 text-slate-300">{{ t("migration_scheduled_at") }}</span><input name="scheduled_at" type="datetime-local" value="{{ campaign.scheduled_at_input }}" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"><span class="block mt-1 text-xs text-slate-500">{{ t("migration_scheduled_at_hint") }}</span></label>
+          <label><span class="block mb-1 text-slate-300">{{ t("migration_batch_size") }}</span><input name="batch_size" type="number" min="1" max="100" value="{{ campaign.batch_size or 10 }}" class="w-32 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"><span class="block mt-1 text-xs text-slate-500">{{ t("migration_batch_size_hint") }}</span></label>
+          {% if is_jellyfin %}
+          <div>
+            <span class="block mb-1 text-slate-300">{{ t("migration_jellyfin_password_strategy") }}</span>
+            <select name="jellyfin_password_strategy" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+              <option value="generated" {{ 'selected' if campaign.jellyfin_password_strategy != 'admin_defined' else '' }}>{{ t("migration_jellyfin_password_strategy.generated") }}</option>
+              <option value="admin_defined" {{ 'selected' if campaign.jellyfin_password_strategy == 'admin_defined' else '' }}>{{ t("migration_jellyfin_password_strategy.admin_defined") }}</option>
+            </select>
+            <input name="jellyfin_temp_password" type="password" autocomplete="new-password" placeholder="{{ t('migration_keep_existing_secret') if campaign.jellyfin_temp_password_configured else t('migration_jellyfin_temp_password') }}" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+          </div>
+          {% endif %}
+        </div>
+      </details>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+        <span class="text-sm text-slate-400">{{ t("migration_will_migrate")|replace("{count}", summary.to_migrate|string) }}</span>
+        <div class="flex gap-2">
+          <button name="action" value="save" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm">{{ t("migration_save_for_later") }}</button>
+          <button name="action" value="start" class="px-5 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-sm font-semibold">{{ t("migration_start_campaign") }}</button>
+        </div>
+      </div>
+    </div>
+  </form>
+  {% for user in all_users if user.source_libraries %}
+    <form id="user-mapping-{{ user.id }}" method="post" action="{{ url_for('migration_user_mapping_overrides', campaign_id=campaign.id, migration_user_id=user.id) }}" class="hidden">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    </form>
+  {% endfor %}
+
+{% else %}
+  {# ===================== Follow-up of a started migration ===================== #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl px-5 py-4 text-sm text-slate-400">
+    {% if campaign.started_at %}{{ t("migration_started_on") }} {{ campaign.started_at|tz }} · {% endif %}
+    {% if campaign.status == "scheduled" and campaign.scheduled_at %}{{ t("migration_starts_on") }} {{ campaign.scheduled_at|tz }} · {% endif %}
+    {% if campaign.intent == "copy" %}{{ t("migration_source_kept_note")|replace("{source}", campaign.source_name) }}{% else %}{{ t("migration_source_removed_note")|replace("{source}", campaign.source_name)|replace("{days}", campaign.safety_delay_days|string) }}{% endif %}
+  </div>
+
+  {% set steps = summary.steps %}
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    {% set step_cards = [
+      (t("migration_timeline_prepared"), steps.prepared, t("migration_timeline_users"), steps.prepared > 0),
+      (t("migration_timeline_created." ~ ("jellyfin" if is_jellyfin else "plex")), steps.created, (t("migration_timeline_failed")|replace("{count}", steps.failed|string)) if steps.failed else "", steps.created >= steps.prepared and steps.prepared > 0),
+      (t("migration_timeline_active")|replace("{destination}", campaign.destination_name), steps.active, (t("migration_timeline_not_active")|replace("{count}", steps.not_active_yet|string)) if steps.not_active_yet else "", steps.active >= steps.prepared and steps.prepared > 0),
+      (t("migration_timeline_source_removed"), (steps.source_removed if campaign.intent != "copy" else "–"), (t("migration_timeline_not_requested") if campaign.intent == "copy" else ""), campaign.intent != "copy" and steps.source_removed >= steps.prepared and steps.prepared > 0)
+    ] %}
+    {% for label, value, note, done in step_cards %}
+      <div class="rounded-xl border p-4 {{ 'border-emerald-900 bg-slate-900' if done else 'border-slate-800 bg-slate-900' }}">
+        <div class="text-sm text-slate-300">{% if done %}✓ {% endif %}{{ label }}</div>
+        <div class="mt-1 text-2xl font-semibold">{{ value }}</div>
+        {% if note %}<div class="text-xs text-slate-500">{{ note }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  {# One main next action #}
+  <div class="rounded-xl bg-slate-800/70 border border-slate-700 px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+    {% if summary.failed %}
+      <span class="text-red-200">⚠ {{ t("migration_next_failed")|replace("{count}", summary.failed|string) }}</span>
+      <form method="post" action="{{ url_for('migration_campaign_retry_failed', campaign_id=campaign.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white">{{ t("migration_retry_failed") }}</button></form>
+    {% elif summary.credentials_to_send %}
+      <span class="text-amber-200">{{ t("migration_next_credentials")|replace("{count}", summary.credentials_to_send|string) }}</span>
+    {% elif campaign.intent != "copy" and summary.removal_ready %}
+      <span>{{ t("migration_next_remove_source")|replace("{count}", summary.removal_ready|string)|replace("{source}", campaign.source_name) }}</span>
+      <a href="#migration-remove-source" class="px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white">{{ t("migration_remove_source_access") }}</a>
+    {% elif summary.invites_waiting %}
+      <span>{{ t("migration_next_invites")|replace("{count}", summary.invites_waiting|string) }}</span>
+      <form method="post" action="{{ url_for('migration_campaign_check_invitations', campaign_id=campaign.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white">{{ t("migration_check_invitations_now") }}</button></form>
+    {% elif campaign.status in ("running", "scheduled") %}
+      <span>{{ t("migration_next_step_running") }}</span>
+    {% elif campaign.status == "waiting_users" %}
+      <span>{{ t("migration_next_waiting_play")|replace("{destination}", campaign.destination_name) }}</span>
+    {% elif campaign.status == "paused" %}
+      <span>{{ t("migration_next_paused") }}</span>
+    {% else %}
+      <span class="text-emerald-300">✓ {{ t("migration_next_step_completed") }}</span>
+    {% endif %}
+  </div>
+
+  <div id="campaign-users" style="scroll-margin-top:4rem" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div class="px-5 py-3 flex justify-end border-b border-slate-800">
+      <form method="get" action="#campaign-users">
+        <select name="users_per_page" aria-label="{{ t('rows_per_page') }}" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" onchange="this.form.submit()">
+          {% for size in (20, 50, 100) %}<option value="{{ size }}" {% if users_per_page == size %}selected{% endif %}>{{ size }}</option>{% endfor %}
+        </select>
+      </form>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <tbody class="divide-y divide-slate-800">
+          {% for user in users %}
+            <tr class="align-top">
+              <td class="px-5 py-3 font-medium">{{ user.username or ("#" ~ user.vodum_user_id) }}{% if user.login_username and user.login_username != user.username %}<div class="text-xs text-slate-500">{{ t("migration_login_as") }} {{ user.login_username }}</div>{% endif %}</td>
+              <td class="px-3 py-3"><span class="px-2 py-1 rounded border text-xs whitespace-nowrap {{ state_colors.get(user.display_state, 'bg-slate-800 border-slate-700') }}">{{ t("migration_state." ~ user.display_state) }}</span></td>
+              <td class="px-3 py-3 text-xs text-slate-400">
+                {% if user.display_state == "failed" and user.last_error %}<div class="text-red-300 max-w-md break-words">{{ user.last_error }}</div>
+                {% elif user.display_state == "credentials_to_send" and user.credentials_expires_at %}{{ t("migration_credentials_expires_at") }} {{ user.credentials_expires_at|tz }}
+                {% elif user.display_date %}{{ user.display_date|tz }}{% endif %}
+                {{ user_history(user) }}
+              </td>
+              <td class="px-5 py-3 text-right">
+                <div class="flex flex-wrap justify-end gap-2">
+                  {% if user.has_credentials %}
+                    <button type="button" class="migration-reveal-credentials px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs whitespace-nowrap"
+                            data-url="{{ url_for('migration_user_credentials', campaign_id=campaign.id, migration_user_id=user.id) }}">{{ t("migration_reveal_credentials") }}</button>
+                  {% endif %}
+                  {% if user.status == "waiting_validation" and not user.destination_validated_at %}
+                    <form method="post" action="{{ url_for('migration_user_validate', campaign_id=campaign.id, migration_user_id=user.id) }}">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                      <button class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs whitespace-nowrap" title="{{ t('migration_validate_destination_hint') }}">{{ t("migration_validate_destination") }}</button>
+                    </form>
+                  {% endif %}
+                  {% if user.status in ("pending", "failed") %}
+                    <form method="post" action="{{ url_for('migration_user_exclude', campaign_id=campaign.id, migration_user_id=user.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs whitespace-nowrap">{{ t("migration_exclude_user") }}</button></form>
+                  {% elif user.status == "excluded" and user.base_eligibility in ("ready", "already_present") and campaign.status not in ("completed", "waiting_users") %}
+                    <form method="post" action="{{ url_for('migration_user_include', campaign_id=campaign.id, migration_user_id=user.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs whitespace-nowrap">{{ t("migration_include_user") }}</button></form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% set pagination = {
+      "page": users_page, "total_pages": users_total_pages, "total_rows": users_total,
+      "unit_label": t("users"), "anchor": "campaign-users",
+      "first_url": url_for("migration_campaign_detail", campaign_id=campaign.id, users_page=1, users_per_page=users_per_page),
+      "prev_url": url_for("migration_campaign_detail", campaign_id=campaign.id, users_page=users_page-1, users_per_page=users_per_page),
+      "next_url": url_for("migration_campaign_detail", campaign_id=campaign.id, users_page=users_page+1, users_per_page=users_per_page),
+      "last_url": url_for("migration_campaign_detail", campaign_id=campaign.id, users_page=users_total_pages, users_per_page=users_per_page)
+    } %}
+    <div class="px-5 py-3">{% include "partials/_pagination.html" %}</div>
+  </div>
+
+  {# Rare and risky actions, folded #}
+  <details id="migration-undo" class="bg-slate-900 border border-slate-800 rounded-xl px-5 py-4" {{ 'open' if summary.removal_ready and campaign.intent != 'copy' else '' }}>
+    <summary class="cursor-pointer text-sm text-slate-300">{{ t("migration_access_actions") }}</summary>
+    <p class="mt-2 text-xs text-amber-300">{{ t("migration_confirmation_hint") }} <strong>{{ campaign.name }}</strong></p>
+    <div class="mt-4 space-y-5">
+      {% if campaign.intent != "copy" %}
+      <div id="migration-remove-source">
+        <h3 class="text-sm font-semibold">{{ t("migration_remove_source_title")|replace("{source}", campaign.source_name) }}</h3>
+        <p class="mt-1 text-xs text-slate-400">{{ t("migration_phase3_source_access_hint") }} {{ t("migration_removal_ready_count") }} : {{ summary.removal_ready }}</p>
+        <form method="post" action="{{ url_for('migration_remove_source_access', campaign_id=campaign.id) }}" class="mt-2 flex gap-2 max-w-xl"
+              data-confirm="{{ t('migration_remove_source_confirm') }}" data-confirm-title="{{ t('migration_remove_source_access') }}" data-confirm-label="{{ t('migration_remove_source_access') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input name="confirmation" autocomplete="off" placeholder="{{ campaign.name }}" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <button class="px-4 py-2 rounded-lg bg-red-800 hover:bg-red-700 disabled:opacity-50 text-white text-sm" {{ 'disabled' if not summary.removal_ready else '' }}>{{ t("migration_remove_source_access") }}</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if summary.source_removal_requested %}
+      <div>
+        <h3 class="text-sm font-semibold">{{ t("migration_restore_source_title")|replace("{source}", campaign.source_name) }}</h3>
+        <form method="post" action="{{ url_for('migration_rollback_source_access', campaign_id=campaign.id) }}" class="mt-2 flex gap-2 max-w-xl"
+              data-confirm="{{ t('migration_restore_source_confirm') }}" data-confirm-title="{{ t('migration_restore_source_access') }}" data-confirm-label="{{ t('migration_restore_source_access') }}" data-confirm-danger="0">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input name="confirmation" autocomplete="off" placeholder="{{ campaign.name }}" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <button class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm">{{ t("migration_restore_source_access") }}</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if summary.destination_rollback_available or summary.destination_rollback_requested %}
+      <div>
+        <h3 class="text-sm font-semibold">{{ t("migration_destination_rollback") }}</h3>
+        <p class="mt-1 text-xs text-slate-400">{{ t("migration_destination_rollback_hint") }} {{ t("migration_destination_rollback_available_count") }} : {{ summary.destination_rollback_available }}</p>
+        <form method="post" action="{{ url_for('migration_rollback_destination_access', campaign_id=campaign.id) }}" class="mt-2 flex gap-2 max-w-xl"
+              data-confirm="{{ t('migration_destination_rollback_confirm') }}" data-confirm-title="{{ t('migration_destination_rollback') }}" data-confirm-label="{{ t('migration_rollback_destination_access') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input name="confirmation" autocomplete="off" placeholder="{{ campaign.name }}" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <button class="px-4 py-2 rounded-lg bg-red-800 hover:bg-red-700 disabled:opacity-50 text-white text-sm" {{ 'disabled' if not summary.destination_rollback_available else '' }}>{{ t("migration_rollback_destination_access") }}</button>
+        </form>
+      </div>
+      {% endif %}
+      <ul class="text-xs text-slate-500 list-disc list-inside">
+        <li>{{ t("migration_limit.passwords") }}</li>
+        <li>{{ t("migration_limit.history") }}</li>
+        <li>{{ t("migration_limit.provider_rules") }}</li>
+      </ul>
+    </div>
+  </details>
+{% endif %}
+</div>
+
+<div id="migration-credentials-modal" class="hidden fixed inset-0 z-50 bg-black/70 p-4 items-center justify-center">
+  <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-xl p-5 shadow-xl">
+    <h2 class="text-lg font-semibold">{{ t("migration_generated_credentials") }}</h2>
+    <p class="mt-2 text-sm text-amber-300">{{ t("migration_credentials_warning") }}</p>
+    <div class="mt-4 space-y-3">
+      <div><div class="text-xs text-slate-500">{{ t("migration_jellyfin_name") }}</div><code id="migration-credential-username" class="block mt-1 p-3 bg-slate-950 rounded break-all"></code></div>
+      <div><div class="text-xs text-slate-500">{{ t("migration_generated_password") }}</div><code id="migration-credential-password" class="block mt-1 p-3 bg-slate-950 rounded break-all"></code></div>
+    </div>
+    <div id="migration-credentials-error" class="hidden mt-4 text-sm text-red-300">{{ t("migration_credentials_unavailable") }}</div>
+    <div class="mt-5 flex justify-end gap-2">
+      <button type="button" id="migration-credentials-copy" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700">{{ t("migration_copy_credentials") }}</button>
+      <button type="button" id="migration-credentials-close" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700">{{ t("close") }}</button>
+    </div>
+  </div>
+</div>
+
+{% include "partials/confirm_modal.html" %}
+<script src="{{ url_for('static', filename='js/pages/migration-campaign-detail.js', v=g.app_version|default('dev')) }}"></script>
+{% endblock %}

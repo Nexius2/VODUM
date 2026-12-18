@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% set active_page = "migrations" %}
+
+{% block title %}{{ t("migrations") }} - {{ app_brand_name }}{% endblock %}
+{% block header_title %}{{ t("migrations") }}{% endblock %}
+{% block header_subtitle %}{{ t("migrations_description") }}{% endblock %}
+
+{% macro wizard_steps(current, draft_id=None) %}
+  <ol class="grid grid-cols-3 gap-2 text-xs" aria-label="{{ t('migration_wizard_steps') }}">
+    {% for number, key in [(1, "migration_step_servers"), (2, "migration_step_libraries"), (3, "migration_step_users")] %}
+      <li class="px-3 py-2 rounded-lg border {{ 'border-indigo-500 bg-indigo-950 text-indigo-200' if number == current else ('border-emerald-900 bg-slate-900 text-emerald-300' if number < current else 'border-slate-800 bg-slate-900 text-slate-500') }}">
+        {% if number < current %}✓ {% endif %}{{ number }}. {{ t(key) }}
+      </li>
+    {% endfor %}
+  </ol>
+{% endmacro %}
+
+{% block content %}
+{% if workspace_blocker %}
+  <div class="max-w-3xl mx-auto mt-12 bg-amber-950/50 border border-amber-700 rounded-2xl p-8 text-center">
+    <svg class="mx-auto h-12 w-12 text-amber-300" aria-hidden="true"><use href="#vodum-icon-info"></use></svg>
+    <h2 class="mt-4 text-xl font-semibold text-amber-100">{{ t("migration_unavailable_title") }}</h2>
+    <p class="mt-3 text-sm text-slate-300">{{ t("migration_unavailable_intro") }}</p>
+    <p class="mt-3 text-sm text-amber-200">{{ t("migration_blocker." ~ (workspace_blocker or selection_blocker)) }}</p>
+  </div>
+{% else %}
+{% set current_step = 2 if analysis else 1 %}
+<div class="space-y-6 max-w-5xl">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-lg font-semibold">{{ t("migration_edit_libraries") if draft_campaign else t("migration_new") }}</h2>
+      {% if draft_campaign %}
+        <a href="{{ url_for('migration_campaign_detail', campaign_id=draft_campaign.id) }}" class="text-sm text-indigo-300 hover:text-indigo-200">&lt;- {{ draft_campaign.name }}</a>
+      {% endif %}
+    </div>
+    {{ wizard_steps(current_step) }}
+
+    {% if not draft_campaign %}
+    <form id="migration-dry-run-form" method="get" action="{{ url_for('migrations_page') }}" novalidate class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto] gap-3 items-end">
+      <label class="text-sm">
+        <span class="block mb-2 text-slate-300">{{ t("migration_source_server") }}</span>
+        <select id="migration-source-server" name="source_server_id" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+          <option value="">{{ t("migration_choose_server") }}</option>
+          {% for server in servers %}
+            <option value="{{ server.id }}" {{ 'selected' if source_id == server.id else '' }}>{{ server.name }} ({{ server.type|capitalize }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="hidden md:block pb-2 text-slate-500 text-xl" aria-hidden="true">→</div>
+      <label class="text-sm">
+        <span class="block mb-2 text-slate-300">{{ t("migration_destination_server") }}</span>
+        <select id="migration-destination-server" name="destination_server_id" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+          <option value="">{{ t("migration_choose_server") }}</option>
+          {% for server in servers %}
+            <option value="{{ server.id }}" {{ 'selected' if destination_id == server.id else '' }}>{{ server.name }} ({{ server.type|capitalize }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="px-5 py-2 rounded-lg {{ 'bg-slate-800 hover:bg-slate-700' if analysis else 'bg-primary hover:bg-primary-dark' }} text-white">{{ t("migration_change_servers") if analysis else t("next") }}</button>
+      <div id="migration-dry-run-validation" class="hidden md:col-span-4 px-4 py-3 rounded-lg bg-amber-950 border border-amber-800 text-amber-200 text-sm"></div>
+    </form>
+    {% endif %}
+    {% if analysis_error %}
+      <div class="px-4 py-3 rounded-lg bg-red-950 border border-red-800 text-red-200 text-sm">{{ analysis_error }}</div>
+    {% endif %}
+    {% if selection_blocker %}
+      <div class="px-4 py-3 rounded-lg bg-amber-950 border border-amber-800 text-amber-200 text-sm">{{ t("migration_blocker." ~ selection_blocker) }}</div>
+    {% endif %}
+
+    {% if analysis %}
+      <div class="px-4 py-3 rounded-lg bg-indigo-950/40 border border-indigo-800 text-indigo-200 text-sm">
+        {{ t("migration_what_happens." ~ analysis.mode)|replace("{source}", analysis.source.name)|replace("{destination}", analysis.destination.name) }}
+      </div>
+    {% endif %}
+  </div>
+
+  {% if analysis %}
+  <form method="post"
+        action="{{ url_for('migration_draft_libraries_save', campaign_id=draft_campaign.id) if draft_campaign else url_for('migration_draft_create') }}"
+        class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4" id="migration-libraries-form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="source_server_id" value="{{ source_id }}">
+    <input type="hidden" name="destination_server_id" value="{{ destination_id }}">
+    <div>
+      <h2 class="font-semibold">{{ t("migration_step_libraries") }}</h2>
+      <p class="mt-1 text-xs text-slate-400">{{ t("migration_libraries_hint")|replace("{destination}", analysis.destination.name) }}</p>
+    </div>
+
+    {% set used_mappings = analysis.library_mappings | rejectattr("status", "equalto", "unused") | list %}
+    {% set unused_mappings = analysis.library_mappings | selectattr("status", "equalto", "unused") | list %}
+
+    {% macro library_row(mapping) %}
+      {% set selected_destination_ids = (mapping.suggested_destinations or []) | map(attribute='id') | list %}
+      <div class="flex flex-col md:flex-row gap-2 py-3 border-t border-slate-800" data-migration-library-row>
+        <div class="w-48 shrink-0 text-sm font-medium">{{ mapping.source.name }}{% if mapping.source.type %} <span class="text-xs text-slate-500">({{ mapping.source.type }})</span>{% endif %}</div>
+        <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <input type="hidden" name="library_mapping_{{ mapping.source.id }}" value="">
+          {% for destination in mapping.destination_options %}
+            <label class="inline-flex items-center gap-2">
+              <input type="checkbox" name="library_mapping_{{ mapping.source.id }}" value="{{ destination.id }}" data-migration-destination
+                     class="rounded border-slate-700 bg-slate-950" {{ 'checked' if destination.id in selected_destination_ids else '' }}>
+              {{ destination.name }}
+            </label>
+          {% endfor %}
+          <label class="inline-flex items-center gap-2 text-slate-400">
+            <input type="checkbox" name="library_skip_{{ mapping.source.id }}" value="1" data-migration-skip
+                   class="rounded border-slate-700 bg-slate-950" {{ 'checked' if mapping.status == 'skipped' else '' }}>
+            {{ t("migration_do_not_migrate") }}
+          </label>
+          {% if mapping.status == "unmapped" %}<span class="text-xs text-amber-300" data-migration-unmapped>{{ t("migration_library_choose") }}</span>{% endif %}
+        </div>
+      </div>
+    {% endmacro %}
+
+    <div>
+      {% for mapping in used_mappings %}{{ library_row(mapping) }}{% else %}
+        <p class="py-4 text-sm text-slate-500">{{ t("migration_no_source_libraries") }}</p>
+      {% endfor %}
+    </div>
+    {% if unused_mappings %}
+      <details class="text-sm">
+        <summary class="cursor-pointer text-xs text-slate-400">{{ t("migration_unused_libraries")|replace("{count}", unused_mappings|length|string) }} ({{ unused_mappings | map(attribute='source.name') | join(', ') }})</summary>
+        <div class="mt-2">{% for mapping in unused_mappings %}{{ library_row(mapping) }}{% endfor %}</div>
+      </details>
+    {% endif %}
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <span class="text-xs text-slate-500">{{ t("migration_users_found")|replace("{count}", analysis.counts.total|string) }}</span>
+      <button class="px-5 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white">{{ t("migration_save_libraries") if draft_campaign else t("next") }}</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if campaigns %}
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800"><h2 class="font-semibold">{{ t("migration_saved_campaigns") }}</h2></div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-left text-slate-400 bg-slate-950/50"><tr><th class="px-4 py-3">{{ t("name") }}</th><th class="px-4 py-3">{{ t("migration_servers") }}</th><th class="px-4 py-3">{{ t("users") }}</th><th class="px-4 py-3">{{ t("status") }}</th><th class="px-4 py-3"></th></tr></thead>
+          <tbody>
+            {% set campaign_colors = {"draft":"bg-slate-800 text-slate-300 border-slate-700","scheduled":"bg-blue-950 text-blue-300 border-blue-800","running":"bg-blue-950 text-blue-300 border-blue-800","waiting_users":"bg-blue-950 text-blue-300 border-blue-800","paused":"bg-amber-950 text-amber-300 border-amber-800","needs_attention":"bg-red-950 text-red-300 border-red-800","completed":"bg-emerald-950 text-emerald-300 border-emerald-800"} %}
+            {% for campaign in campaigns %}
+              <tr class="border-t border-slate-800">
+                <td class="px-4 py-3 font-medium">{{ campaign.name }}</td>
+                <td class="px-4 py-3 text-slate-300">{{ campaign.source_name }} → {{ campaign.destination_name }}</td>
+                <td class="px-4 py-3">{{ campaign.users_count }}</td>
+                <td class="px-4 py-3"><span class="px-2 py-1 rounded border text-xs {{ campaign_colors.get(campaign.status, 'bg-slate-800 border-slate-700') }}">{{ t("migration_campaign_status." ~ campaign.status) }}</span></td>
+                <td class="px-4 py-3 text-right"><a class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs whitespace-nowrap" href="{{ url_for('migration_campaign_detail', campaign_id=campaign.id) }}">{{ t("migration_continue_draft") if campaign.status == "draft" else t("migration_open") }}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if not draft_campaign %}
+  <details class="bg-slate-900 border border-slate-800 rounded-xl px-5 py-4">
+    <summary class="cursor-pointer text-sm text-slate-300">{{ t("migration_import_plan") }}</summary>
+    <p class="mt-2 text-xs text-slate-400">{{ t("migration_import_plan_hint") }}</p>
+    <form method="post" action="{{ url_for('migration_plan_import') }}" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label class="text-sm">
+        <span class="block mb-2 text-slate-300">{{ t("migration_plan_file") }}</span>
+        <input type="file" name="plan_file" accept="application/json,.json" required class="block text-sm text-slate-300">
+      </label>
+      <label class="text-sm">
+        <span class="block mb-2 text-slate-300">{{ t("migration_draft_name") }}</span>
+        <input name="name" maxlength="160" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2">
+      </label>
+      <button class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm">{{ t("migration_import_plan") }}</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+<script type="application/json" id="migration-incompatible-servers">
+  {{ incompatible_servers|tojson }}
+</script>
+<script type="application/json" id="migration-validation-messages">
+  {
+    "serversRequired": {{ t("migration_validation_servers_required")|tojson }},
+    "sourceRequired": {{ t("migration_validation_source_required")|tojson }},
+    "destinationRequired": {{ t("migration_validation_destination_required")|tojson }}
+  }
+</script>
+<script src="{{ url_for('static', filename='js/pages/migrations.js', v=g.app_version|default('dev')) }}"></script>
+{% endif %}
+{% endblock %}

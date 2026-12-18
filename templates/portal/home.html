@@ -1,0 +1,81 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ t("portal_nav_home") }} - {{ portal_brand_name or app_brand_name }}{% endblock %}
+{% block content %}
+{% macro page_url(page, endpoint, anchor='') -%}
+{{ (url_for('portal_admin_user_preview', user_id=preview_user_id, page=page) if admin_preview else url_for(endpoint)) ~ anchor }}
+{%- endmacro %}
+<div class="portal-home">
+  <h1 class="text-2xl font-semibold">{{ t('portal_home_greeting')|replace('{name}', user.firstname or user.username or '') }}</h1>
+  <p class="portal-home-intro">{{ t('portal_home_intro') }}</p>
+
+  {% for alert in alerts %}
+  <div class="portal-home-alert" role="status"><span>{{ t(alert.message) }}</span></div>
+  {% endfor %}
+
+  {% if traffic_light or subscription %}
+  <div class="portal-home-grid">
+    {% if traffic_light %}
+    {% set light = traffic_light %}
+    {% set texts = {
+      'green': ('portal_light_green_title', 'portal_light_green_text'),
+      'orange': ('portal_light_orange_title', 'portal_light_orange_text'),
+      'red': ('portal_light_red_title', 'portal_light_red_text'),
+      'unknown': ('portal_light_unknown_title', 'portal_light_unknown_text'),
+      'none': ('portal_light_none_title', 'portal_light_none_text'),
+    } %}
+    <a class="portal-card portal-light" data-light="{{ light.state }}" href="{{ page_url('system-status', 'portal_system_status') }}">
+      <span class="portal-light-lamps" aria-hidden="true"><i class="is-red"></i><i class="is-orange"></i><i class="is-green"></i></span>
+      <span class="portal-light-body">
+        <span class="portal-card-label">{{ t('portal_light_label') }}</span>
+        <strong class="portal-light-title">{{ t(texts[light.state][0]) }}</strong>
+        <span class="portal-light-text">{{ t(texts[light.state][1])|replace('{down}', light.down|string)|replace('{total}', light.total|string) }}</span>
+        <span class="portal-card-more">{{ t('view_details') }} ›</span>
+      </span>
+    </a>
+    {% endif %}
+
+    {% if subscription %}
+    {% set status = (subscription.status or '')|lower %}
+    {% set tone = 'bad' if status in ['expired', 'suspended', 'disabled', 'inactive', 'removed', 'deleted'] else ('warn' if status in ['pre_expired', 'reminder'] else 'ok') %}
+    {% set days = subscription.days_remaining %}
+    {% set duration = subscription.duration_days or 0 %}
+    <section class="portal-card portal-sub" data-tone="{{ tone }}">
+      <span class="portal-card-label">{{ t('portal_home_subscription') }}</span>
+      <p class="portal-sub-title">{{ t(subscription.status) }}{% if subscription.is_lifetime %} · {{ t('lifetime_subscription') }}{% elif days is not none %} · {{ t('portal_home_days_left')|replace('{days}', days|string) }}{% endif %}</p>
+      {% if subscription.is_lifetime or days is not none %}
+      {% set width = 100 if subscription.is_lifetime else ([100, (days * 100 / duration)|round|int]|min if duration else (100 if days > 0 else 0)) %}
+      <div class="portal-sub-bar" role="presentation"><i style="width:{{ [width, 4]|max if days != 0 else 0 }}%"></i></div>
+      {% endif %}
+      <p class="portal-sub-meta">{% if subscription.subscription_name %}{{ subscription.subscription_name }}{% endif %}{% if subscription.expiration_date and not subscription.is_lifetime %}{% if subscription.subscription_name %} · {% endif %}{{ t('portal_home_until')|replace('{date}', (user.expiration_display or subscription.expiration_date)|string) }}{% endif %}</p>
+      <div class="portal-card-actions">
+        {% if tone != 'ok' and (subscription.payment_links or subscription.renewal_url) %}<a class="portal-btn portal-btn-primary" href="{{ page_url('subscription', 'portal_subscription', '#renew') }}">{{ t('portal_renew_subscription') }}</a>{% endif %}
+        <a class="portal-btn" href="{{ page_url('subscription', 'portal_subscription') }}">{{ t('view_details') }}</a>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if portal_features.requests %}
+  <section class="portal-card portal-home-block">
+    <h2 class="portal-card-label">{{ t('portal_home_request_title') }}</h2>
+    <form method="get" action="{{ page_url('requests', 'portal_media_requests') }}" class="portal-inline-form" role="search">
+      <input type="search" name="q" maxlength="100" required placeholder="{{ t('portal_home_request_placeholder') }}" aria-label="{{ t('portal_home_request_title') }}" enterkeyhint="search">
+      <button class="portal-btn portal-btn-primary">{{ t('portal_home_request_button') }}</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if portal_features.subscription and portal_invitations_enabled %}
+  <div class="portal-home-block">{% set invite_return = 'home' %}{% include 'portal/_invite_friend.html' %}</div>
+  {% endif %}
+
+  {% if portal_features.support and not admin_preview and portal_unread_messages|default(0) > 0 %}
+  <a class="portal-card portal-home-message" href="{{ url_for('portal_support', _anchor='messages') }}">
+    <span class="portal-home-message-icon" aria-hidden="true">💬</span>
+    <span class="min-w-0"><strong>{{ t('portal_home_unread')|replace('{count}', portal_unread_messages|string) }}</strong><span class="portal-home-help">{{ t('portal_home_unread_help') }}</span></span>
+    <span class="portal-btn">{{ t('portal_home_read') }}</span>
+  </a>
+  {% endif %}
+</div>
+{% endblock %}

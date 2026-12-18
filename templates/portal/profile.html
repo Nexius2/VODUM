@@ -1,0 +1,67 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ t("portal_profile") }} - {{ portal_brand_name or app_brand_name }}{% endblock %}
+{% block content %}
+{% set show_media = accounts and not admin_preview %}
+{% set show_security = has_local_auth or show_auth_management %}
+{% set show_referral = not portal_features.subscription %}
+<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+  <div><h1 class="text-2xl font-semibold">{{ t("portal_profile") }}</h1><p class="mt-1 text-sm text-slate-400">{{ t("portal_profile_page_intro") }}</p></div>
+  <span class="portal-account-status inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs" data-account-status="{{ (user.status or 'unknown')|lower|trim }}"><span>{{ t('status') }}</span><span class="font-semibold">{{ t(user.status) }}</span></span>
+</div>
+<div class="portal-profile-layout">
+<nav class="portal-profile-nav" aria-label="{{ t('portal_profile') }}">
+  <a href="#personal-details">{{ t('portal_profile_section_details') }}</a>
+  <a href="#portal-preferences">{{ t('portal_profile_section_preferences') }}</a>
+  {% if show_media %}<a href="#media-usernames">{{ t('portal_profile_section_media') }}</a>{% endif %}
+  {% if show_security %}<a href="#portal-security">{{ t('portal_profile_section_security') }}</a>{% endif %}
+  {% if show_referral %}<a href="#referral">{{ t('portal_account_referral') }}</a>{% endif %}
+</nav>
+<div class="min-w-0 space-y-5">
+<form method="post" action="{{ url_for('portal_profile_save') }}" class="space-y-5">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+  <section id="personal-details" class="portal-card space-y-5">
+    <div><h2 class="text-lg font-semibold">{{ t('portal_profile_section_details') }}</h2><p class="mt-1 text-sm text-slate-400">{{ t('portal_profile_details_help') }}</p></div>
+    <div class="grid gap-4 sm:grid-cols-2"><label class="text-sm">{{ t("firstname") }}<input name="firstname" value="{{ profile.firstname or '' }}" maxlength="100" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"></label><label class="text-sm">{{ t("lastname") }}<input name="lastname" value="{{ profile.lastname or '' }}" maxlength="100" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"></label></div>
+  <label class="block text-sm">{{ t("email") }}<input value="{{ profile.email or '' }}" readonly class="mt-1 w-full cursor-not-allowed rounded border border-slate-800 bg-slate-950 px-3 py-2 opacity-60"></label>
+  <div class="grid gap-4 sm:grid-cols-2"><label class="text-sm">{{ t("second_email") }}<input type="email" name="second_email" value="{{ profile.second_email or '' }}" maxlength="254" inputmode="email" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"></label><label class="text-sm">{{ t("phone") }}<input type="tel" name="phone" value="{{ profile.phone or '' }}" maxlength="24" autocomplete="tel" inputmode="tel" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"></label></div>
+    <button class="portal-btn portal-btn-primary">{{ t("save") }}</button>
+  </section>
+  <section id="portal-preferences" class="portal-card space-y-5">
+    <div><h2 class="text-lg font-semibold">{{ t('portal_profile_section_preferences') }}</h2><p class="mt-1 text-sm text-slate-400">{{ t('portal_profile_preferences_help') }}</p></div>
+    <div class="grid gap-4 sm:grid-cols-2"><label class="text-sm">{{ t('language') }}<select name="preferred_language" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2">{% set selected_language = profile.preferred_language or active_lang %}{% for code,name in languages.items() %}<option value="{{ code }}" {{ 'selected' if selected_language == code else '' }}>{{ name }}</option>{% endfor %}</select></label>{% if notifications_can_override %}<label class="text-sm">{{ t('portal_notification_preference') }}<select name="notifications_order_override" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"><option value="">{{ t('inherit_default') }}</option><option value="email,discord" {{ 'selected' if profile.notifications_order_override == 'email,discord' else '' }}>{{ t('portal_email_then_discord') }}</option><option value="discord,email" {{ 'selected' if profile.notifications_order_override == 'discord,email' else '' }}>{{ t('portal_discord_then_email') }}</option></select></label>{% endif %}</div>
+    {% if discord_enabled %}<section class="rounded-xl border border-indigo-500/30 bg-slate-950/50 p-4"><h3 class="font-semibold text-slate-100">{{ t('portal_discord_settings') }}</h3><p class="mt-1 text-xs leading-relaxed text-slate-400">{{ t('portal_discord_settings_help') }}</p><div class="mt-4 grid gap-4 sm:grid-cols-2"><label class="text-sm">{{ t('discord_user_id') }}<input name="discord_user_id" value="{{ profile.discord_user_id or '' }}" maxlength="64" inputmode="numeric" autocomplete="off" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"></label><label class="text-sm">{{ t('discord_name') }}<input name="discord_name" value="{{ profile.discord_name or '' }}" maxlength="100" autocomplete="off" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"></label></div></section>{% endif %}
+    <button class="portal-btn portal-btn-primary">{{ t("save") }}</button>
+  </section>
+</form>
+{% if show_media %}
+<section id="media-usernames" class="portal-card space-y-3">
+  <div><h2 class="text-lg font-semibold">{{ t('portal_profile_section_media') }}</h2><p class="mt-1 text-sm text-slate-400">{{ t('portal_profile_media_help') }}</p></div>
+  {% for username, plex_accounts in accounts|selectattr('type', 'equalto', 'plex')|groupby('username') %}
+  <div class="portal-media-row">
+    <span class="portal-provider portal-provider-plex" aria-hidden="true">P</span>
+    <div class="min-w-0 flex-1"><p class="font-medium break-words">{{ username }}</p><p class="text-xs text-slate-400">Plex · {{ plex_accounts|map(attribute='server_name')|unique|join(', ') }}</p></div>
+  </div>
+  {% endfor %}
+  {% for account in accounts if account.type == 'jellyfin' %}
+  <form method="post" action="{{ url_for('portal_media_profile_save', media_user_id=account.id) }}" class="portal-media-row portal-media-row-edit">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <span class="portal-provider portal-provider-jellyfin" aria-hidden="true">J</span>
+    <label class="min-w-0 flex-1 text-sm"><span class="block font-medium">{{ account.server_name }}</span><span class="block text-xs text-slate-400">{{ t('username') }} Jellyfin</span>
+      <input name="username" value="{{ account.username }}" maxlength="100" required autocomplete="off" autocapitalize="off" class="mt-1 w-full rounded border border-slate-700 bg-slate-800 px-3 py-2">
+    </label>
+    <button class="portal-btn">{{ t('save') }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+{% if show_security %}
+<section id="portal-security" class="portal-card space-y-6">
+  <div><h2 class="text-lg font-semibold">{{ t('portal_profile_section_security') }}</h2><p class="mt-1 text-sm text-slate-400">{{ t('portal_profile_security_help') }}</p></div>
+{% if has_local_auth %}<form id="portal-password" method="post" action="{{ url_for('portal_password_change') }}" class="space-y-4"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><h3 class="font-medium">{{ t('portal_change_password') }}</h3><input type="password" name="current_password" required autocomplete="current-password" placeholder="{{ t('portal_current_password') }}" class="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"><div class="grid gap-3 sm:grid-cols-2"><input type="password" name="new_password" required autocomplete="new-password" placeholder="{{ t('portal_new_password') }}" class="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"><input type="password" name="new_password_confirm" required autocomplete="new-password" placeholder="{{ t('portal_confirm_password') }}" class="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"></div><button class="rounded bg-primary px-4 py-2 text-white transition-colors hover:bg-primary-dark">{{ t('portal_change_password') }}</button></form>{% endif %}
+{% if show_auth_management %}<section id="portal-auth-methods" class="portal-profile-subsection"><h3 class="font-medium">{{ t('portal_auth_methods') }}</h3><p class="mt-1 text-sm text-slate-400">{{ t('portal_auth_methods_help') }}</p>{% if has_local_auth and not recently_reauthenticated %}<form method="post" action="{{ url_for('portal_methods_reauthenticate') }}" class="mt-5 flex flex-col gap-2 sm:flex-row"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="password" name="password" required autocomplete="current-password" placeholder="{{ t('auth.password') }}" class="min-w-0 flex-1 rounded border border-slate-700 bg-slate-800 px-3 py-2"><button class="rounded bg-slate-700 px-3 py-2 transition-colors hover:bg-slate-600">{{ t('reauthenticate') }}</button></form>{% endif %}<div class="mt-5 grid gap-4 sm:grid-cols-2">{% if can_link_plex %}<form method="post" action="{{ url_for('portal_plex_link_start') }}" class="rounded-lg border border-slate-700 bg-slate-800/60 p-4"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><h3 class="font-medium">Plex</h3><p class="mt-1 text-xs text-slate-400">{{ t('portal_link_plex_help') }}</p><button class="mt-4 w-full rounded bg-amber-500 px-3 py-2 text-slate-950 transition-colors hover:bg-amber-400">{{ t('portal_link_plex') }}</button></form>{% endif %}{% if can_link_jellyfin %}<form method="post" action="{{ url_for('portal_method_link_jellyfin') }}" class="space-y-2 rounded-lg border border-slate-700 bg-slate-800/60 p-4"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><h3 class="font-medium">Jellyfin</h3><p class="text-xs text-slate-400">{{ t('portal_link_jellyfin_help') }}</p><select name="server_id" class="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2">{% for server in jellyfin_servers %}<option value="{{ server.id }}">{{ server.name }}</option>{% endfor %}</select><input name="username" required placeholder="{{ t('username') }}" class="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"><input type="password" name="password" required placeholder="{{ t('auth.password') }}" class="w-full rounded border border-slate-700 bg-slate-800 px-3 py-2"><button class="w-full rounded bg-primary px-3 py-2 text-white transition-colors hover:bg-primary-dark">{{ t('portal_link_jellyfin') }}</button></form>{% endif %}</div></section>{% endif %}
+</section>
+{% endif %}
+{% if show_referral %}{% include 'portal/_referral.html' %}{% endif %}
+</div>
+</div>
+{% endblock %}

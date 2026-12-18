@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+{% set active_page = "portal_settings" %}
+
+{% block header_title %}{{ t("portal_users") }}{% endblock %}
+{% block header_subtitle %}{{ t("portal_settings_subtitle") }}{% endblock %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/portal-banners.css', v=g.app_version|default('dev')) }}">{% endblock %}
+
+{% block header_actions %}{% endblock %}
+
+{% block content %}
+<div class="mb-6"><div class="flex flex-wrap gap-3 border-b border-slate-800" role="tablist">{% for key, label, visible in [('settings', 'portal_tab_settings', true), ('requests', 'portal_requests_title', settings.portal_show_media_requests and portal_arr_ready), ('ranking', 'portal_viewer_rank', settings.portal_show_viewer_rank), ('support', 'portal_support', settings.portal_show_support), ('banners', 'portal_tab_banners', portal_banners_enabled)] %}{% if key != 'banners' or visible %}<a href="{{ url_for('portal_settings_page', tab=key) if key != 'settings' else url_for('portal_settings_page') }}" data-portal-tab="{{ key }}" class="pb-2 border-b-2 {{ 'border-primary text-primary' if portal_tab == key else 'border-transparent text-slate-400 hover:text-slate-200' }}"{% if portal_tab == key %} aria-current="page"{% endif %}{% if not visible %} hidden{% endif %}>{{ t(label) }}</a>{% endif %}{% endfor %}</div></div>
+<form id="portal-settings-form" method="post" action="{{ url_for('portal_settings_save') }}" class="portal-settings-layout" data-portal-autosave="{{ url_for('portal_settings_autosave') }}" data-autosave-saved="{{ t('portal_autosave_saved') }}" data-autosave-failed="{{ t('portal_autosave_failed') }}" data-status-on="{{ t('portal_status_on') }}" data-status-off="{{ t('portal_status_off') }}">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="portal_tab" value="{{ portal_tab }}" data-portal-tab-input>
+  <div class="portal-settings-main min-w-0 space-y-6">
+  <section data-portal-pane="settings"{% if portal_tab != 'settings' %} hidden{% endif %} class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <h2 class="request-block-title text-base"><span class="request-step">1</span>{{ t("portal_public_url") }}</h2>
+    <p class="text-sm text-slate-400">{{ t('portal_public_url_help') }}</p>
+    <input name="portal_public_url" type="url" value="{{ settings.portal_public_url or '' }}" placeholder="https://portal.example.com" aria-label="{{ t('portal_public_url') }}" class="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" data-portal-public-url>
+    <div class="mt-3 flex justify-end"><button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">{{ t("save") }}</button></div>
+  </section>
+
+  <section data-portal-pane="settings"{% if portal_tab != 'settings' %} hidden{% endif %} class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <h2 class="request-block-title text-base"><span class="request-step">2</span>{{ t("portal_login_methods") }}</h2>
+    <p class="text-sm text-slate-400">{{ t("portal_login_methods_help") }}</p>
+    <div class="portal-methods mt-4">
+        <label class="portal-method" data-method="email"><span class="portal-method-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="portal-method-body"><span class="portal-method-name">{{ t('portal_login_local') }}</span><span class="portal-method-help">{{ t('portal_login_local_help') }}</span></span><input type="checkbox" name="portal_local_auth_enabled" value="1" {% if settings.portal_local_auth_enabled %}checked{% endif %} class="vodum-toggle" data-portal-local-auth></label>
+        <label class="portal-method" data-method="plex"><span class="portal-method-icon" aria-hidden="true">P</span><span class="portal-method-body"><span class="portal-method-name">{{ t('portal_login_plex') }}</span><span class="portal-method-help">{{ t('portal_login_plex_help') }}</span></span><input type="checkbox" name="portal_plex_auth_enabled" value="1" {% if settings.portal_plex_auth_enabled %}checked{% endif %} class="vodum-toggle"></label>
+        <label class="portal-method" data-method="jellyfin"><span class="portal-method-icon" aria-hidden="true">J</span><span class="portal-method-body"><span class="portal-method-name">{{ t('portal_login_jellyfin') }}</span><span class="portal-method-help">{{ t('portal_login_jellyfin_help') }}</span></span><input type="checkbox" name="portal_jellyfin_auth_enabled" value="1" {% if settings.portal_jellyfin_auth_enabled %}checked{% endif %} class="vodum-toggle"></label>
+    </div>
+    <div id="portal-password-policy" class="portal-password-policy {% if not settings.portal_local_auth_enabled %}hidden{% endif %}">
+      <h3 class="text-sm font-semibold text-slate-200">{{ t('portal_password_policy') }}</h3>
+      <p class="mt-1 text-xs text-slate-500">{{ t('portal_password_policy_help') }}</p>
+      <div class="mt-4 grid gap-4 md:grid-cols-[12rem_1fr]">
+      <label class="rounded-lg border border-slate-700 bg-slate-950 p-4 text-sm"><span class="block font-medium text-slate-200">{{ t('portal_password_min_length') }}</span><span class="mt-1 block text-xs text-slate-500">{{ t('portal_password_min_length_help') }}</span><input type="number" min="8" max="128" name="portal_password_min_length" value="{{ settings.portal_password_min_length or 8 }}" class="mt-3 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-lg font-semibold"></label>
+      <div class="grid gap-3 sm:grid-cols-2">{% for field,label in [('portal_password_require_upper','portal_password_upper'),('portal_password_require_lower','portal_password_lower'),('portal_password_require_digit','portal_password_digit'),('portal_password_require_symbol','portal_password_symbol')] %}<label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-slate-700 bg-slate-800/60 px-4 py-3 text-sm transition-colors hover:border-slate-600 hover:bg-slate-800"><span>{{ t(label) }}</span><input type="checkbox" name="{{ field }}" value="1" {% if field == 'portal_show_media_requests' and not portal_arr_ready %}disabled{% endif %} {% if settings[field] and (field != 'portal_show_media_requests' or portal_arr_ready) %}checked{% endif %} class="vodum-toggle"></label>{% endfor %}</div>
+    </div>
+    </div>
+  </section>
+
+  <section data-portal-pane="settings"{% if portal_tab != 'settings' %} hidden{% endif %} class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <h2 class="request-block-title text-base"><span class="request-step">3</span>{{ t("portal_visible_sections") }}</h2>
+    <p class="text-sm text-slate-400">{{ t('portal_visible_sections_help') }}</p>
+    <div class="portal-sections mt-4">
+        <label class="portal-section-tile"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="portal-section-name">{{ t('portal_user_invitations') }}</span><input type="checkbox" name="portal_show_invitations" value="1" {% if settings.portal_show_invitations %}checked{% endif %} class="vodum-toggle"></label>
+        <label class="portal-section-tile"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span class="portal-section-name">{{ t('portal_subscription') }}</span><input type="checkbox" name="portal_show_subscription" value="1" {% if settings.portal_show_subscription %}checked{% endif %} class="vodum-toggle"></label>
+        <label class="portal-section-tile"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 9v6M9 12h6"/></svg></span><span class="portal-section-name">{{ t('portal_requests_title') }}<a href="{{ url_for('portal_settings_page', tab='requests') }}" class="portal-section-config" data-portal-goto="requests">{{ t('portal_section_configure') }} <span aria-hidden="true">→</span></a></span><input type="checkbox" name="portal_show_media_requests" value="1" {% if not portal_arr_ready %}disabled{% endif %} {% if settings.portal_show_media_requests and portal_arr_ready %}checked{% endif %} class="vodum-toggle" data-portal-requests-toggle></label>
+        <label class="portal-section-tile"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></span><span class="portal-section-name">{{ t('portal_system_status') }}</span><input type="checkbox" name="portal_show_media_access" value="1" {% if settings.portal_show_media_access %}checked{% endif %} class="vodum-toggle"></label>
+        <label class="portal-section-tile"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></span><span class="portal-section-name">{{ t('portal_monitoring') }}</span><input type="checkbox" name="portal_show_monitoring" value="1" {% if settings.portal_show_monitoring %}checked{% endif %} class="vodum-toggle"></label>
+        <label class="portal-section-tile"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></span><span class="portal-section-name">{{ t('portal_support') }}<a href="{{ url_for('portal_settings_page', tab='support') }}" class="portal-section-config" data-portal-goto="support">{{ t('portal_section_configure') }} <span aria-hidden="true">→</span></a></span><input type="checkbox" name="portal_show_support" value="1" {% if settings.portal_show_support %}checked{% endif %} class="vodum-toggle" data-portal-support-toggle></label>
+        <label class="portal-section-tile"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg></span><span class="portal-section-name">{{ t('portal_viewer_rank') }}<a href="{{ url_for('portal_settings_page', tab='ranking') }}" class="portal-section-config" data-portal-goto="ranking">{{ t('portal_section_configure') }} <span aria-hidden="true">→</span></a></span><input type="checkbox" name="portal_show_viewer_rank" value="1" {% if settings.portal_show_viewer_rank %}checked{% endif %} class="vodum-toggle" data-portal-viewer-rank-toggle></label>
+        {% if settings.debug_mode %}<label class="portal-section-tile portal-section-experimental"><span class="portal-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><span class="portal-section-name">{{ t('portal_payment_title') }}<span class="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-amber-300">{{ t('payment_experimental_badge') }}</span></span><input type="checkbox" name="portal_show_payment" value="1" {% if settings.portal_show_payment %}checked{% endif %} class="vodum-toggle"></label>{% endif %}
+    </div>
+    {% if not portal_arr_ready %}<p class="mt-3 text-sm text-rose-300">{{ t('portal_requests_arr_required') }} <a href="{{ url_for('servers_list') }}" class="font-medium underline underline-offset-2 hover:text-white">{{ t('servers') }}</a></p>{% endif %}
+  </section>
+
+  <section data-portal-pane="requests"{% if portal_tab != 'requests' %} hidden{% endif %} data-portal-requests-settings class="request-settings rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <h2 class="font-semibold text-slate-100">{{ t('portal_requests_configuration') }}</h2>
+    <p class="mt-1 text-sm text-slate-400">{{ t('portal_requests_intro') }}</p>
+
+    <div class="request-block">
+      <h3 class="request-block-title"><span class="request-step">1</span>{{ t('portal_requests_backend') }}</h3>
+      <div class="request-engines" role="radiogroup" aria-label="{{ t('portal_requests_backend') }}">
+        {% for value, name, detail, ready, missing in [
+          ('arr', 'VODUM', 'Sonarr / Radarr', portal_vodum_ready, 'portal_requests_vodum_required'),
+          ('seerr', 'Seerr', 'Overseerr / Jellyseerr', portal_seerr_ready, 'portal_requests_seerr_required')
+        ] %}
+        <label class="request-engine">
+          <input type="radio" name="portal_request_backend" value="{{ value }}" {% if (settings.portal_request_backend == 'seerr') == (value == 'seerr') %}checked{% endif %}>
+          <span class="request-engine-head">
+            <span class="request-engine-name">{{ name }} <span class="request-engine-detail">{{ detail }}</span></span>
+            <span class="request-engine-state" data-ready="{{ 'yes' if ready else 'no' }}">{{ t('portal_requests_engine_ready') if ready else t('portal_requests_engine_missing') }}</span>
+          </span>
+          <span class="request-engine-help">{{ t('portal_requests_engine_arr_help') if value == 'arr' else t('portal_requests_engine_seerr_help') }}</span>
+          {% if not ready %}<span class="request-engine-missing">{{ t(missing) }} <a href="{{ url_for('servers_list') }}">{{ t('servers') }}</a></span>{% endif %}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="request-block">
+      <h3 class="request-block-title"><span class="request-step">2</span>{{ t('portal_requests_display_title') }}</h3>
+      <label class="request-inline">
+        <span><span class="block text-sm text-slate-200">{{ t('portal_requests_recent_limit') }}</span><span class="mt-0.5 block text-xs text-slate-500">{{ t('portal_requests_recent_limit_help') }}</span></span>
+        <input type="number" name="portal_request_recent_limit" min="1" max="100" required value="{{ settings.portal_request_recent_limit|default(10) }}" class="request-number w-28 shrink-0 rounded-lg border border-slate-700 bg-slate-950 py-2 pl-3">
+      </label>
+    </div>
+
+    <div class="request-block" data-portal-request-quota>
+      <h3 class="request-block-title"><span class="request-step">3</span>{{ t('portal_requests_quota_title') }}</h3>
+      <label class="request-inline cursor-pointer">
+        <span><span class="block text-sm text-slate-200">{{ t('portal_requests_quota_enabled') }}</span><span class="mt-0.5 block text-xs text-slate-500">{{ t('portal_requests_quota_help') }}</span></span>
+        <input type="checkbox" name="portal_request_quota_enabled" value="1" {% if settings.portal_request_quota_enabled %}checked{% endif %} class="vodum-toggle" data-portal-request-quota-toggle>
+      </label>
+      <div class="request-quota-fields" data-portal-request-quota-fields{% if not settings.portal_request_quota_enabled %} data-off{% endif %}>
+        <label class="text-sm">{{ t('portal_requests_quota_count') }}
+          <input type="number" name="portal_request_quota_count" min="1" max="1000" value="{{ settings.portal_request_quota_count|default(10) }}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+        </label>
+        <label class="text-sm">{{ t('portal_requests_quota_period') }}
+          <select name="portal_request_quota_days" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+            {% for days in (1, 7, 30) %}<option value="{{ days }}" {% if (settings.portal_request_quota_days|default(7)) == days %}selected{% endif %}>{{ t('portal_requests_quota_period_' ~ days) }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section data-portal-pane="ranking"{% if portal_tab != 'ranking' %} hidden{% endif %} data-portal-viewer-rank-settings class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <h2 class="font-semibold text-slate-100">{{ t('portal_viewer_rank_settings') }}</h2>
+    <p class="mt-1 text-sm text-slate-400">{{ t('portal_viewer_rank_help') }}</p>
+    <div class="viewer-rank-layout mt-4">
+    <div class="viewer-rank-options">
+      <label class="text-sm">{{ t('portal_viewer_rank_period') }}
+        <select name="portal_viewer_rank_days" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+          {% for days, label in [(7, 'monitoring_period_7d'), (30, 'monitoring_period_30d'), (180, 'monitoring_period_6m'), (365, 'monitoring_period_12m')] %}<option value="{{ days }}" {% if (settings.portal_viewer_rank_days or 30) == days %}selected{% endif %}>{{ t(label) }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="text-sm">{{ t('portal_viewer_rank_limit') }}
+        <select name="portal_viewer_rank_limit" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+          {% for limit, label in [(3, 'portal_viewer_rank_limit_3'), (10, 'portal_viewer_rank_limit_10'), (0, 'portal_viewer_rank_limit_all')] %}<option value="{{ limit }}" {% if (settings.portal_viewer_rank_limit if settings.portal_viewer_rank_limit is not none else 3) == limit %}selected{% endif %}>{{ t(label) }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="viewer-top" data-portal-viewer-rank-top>
+      <div class="viewer-top-head">
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z"/></svg>{{ t('portal_viewer_rank_top') }}</h3>
+        {% for days, label in [(7, 'monitoring_period_7d'), (30, 'monitoring_period_30d'), (180, 'monitoring_period_6m'), (365, 'monitoring_period_12m')] %}{% if (settings.portal_viewer_rank_days or 30) == days %}<span class="viewer-top-period">{{ t(label) }}</span>{% endif %}{% endfor %}
+      </div>
+      {% if viewer_rank_top and viewer_rank_top.rows %}
+      <ol class="viewer-top-list">
+        {% for row in viewer_rank_top.rows %}
+        <li class="viewer-top-row" data-place="{{ row.rank if row.rank <= 3 else 'other' }}">
+          <span class="viewer-top-rank">{{ row.rank }}</span>
+          <span class="viewer-top-main">
+            <span class="viewer-top-line"><a href="{{ url_for('user_detail', user_id=row.user_id) }}" class="viewer-top-name">{{ row.name }}</a><span class="viewer-top-time">{{ row.watch }}</span></span>
+            <span class="viewer-top-bar" aria-hidden="true"><span style="width: {{ row.share }}%"></span></span>
+          </span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% elif viewer_rank_top and viewer_rank_top.ready %}
+      <p class="viewer-top-empty">{{ t('portal_viewer_rank_top_empty') }}</p>
+      {% else %}
+      <p class="viewer-top-empty">{{ t('portal_viewer_rank_top_pending') }}</p>
+      {% endif %}
+    </div>
+    </div>
+  </section>
+
+  <section data-portal-support-settings data-portal-pane="support"{% if portal_tab != 'support' %} hidden{% endif %} class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <h2 class="font-semibold text-slate-100">{{ t('portal_support_settings_title') }}</h2>
+    <p class="mt-1 text-sm text-slate-400">{{ t('portal_support_settings_help') }}</p>
+
+    <div class="request-block">
+      <h3 class="request-block-title"><span class="request-step">1</span>{{ t('portal_support_intro_label') }}</h3>
+      <textarea name="portal_support_content" rows="5" maxlength="5000" placeholder="{{ t('portal_help_content') }}" aria-label="{{ t('portal_support_intro_label') }}" class="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm leading-relaxed" data-portal-support-text>{{ settings.portal_support_content or '' }}</textarea>
+      <div class="support-text-foot"><span>{{ t('portal_support_intro_help') }}</span><span class="support-text-count" data-portal-support-count>{{ (settings.portal_support_content or '')|length }} / 5000</span></div>
+      <div class="mt-3 flex justify-end"><button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">{{ t("save") }}</button></div>
+    </div>
+
+    <div class="request-block">
+      <h3 class="request-block-title"><span class="request-step">2</span>{{ t('portal_support_contact_title') }}</h3>
+      <div class="support-options">
+        <label class="support-option">
+          <span class="support-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+          <span class="support-option-body">
+            <span class="support-option-name">{{ t('portal_show_support_email') }}</span>
+            <span class="support-option-help">{{ t('portal_show_support_email_help') }}</span>
+            {% if settings.contact_email %}<span class="support-option-value">{{ settings.contact_email }}</span>{% else %}<span class="support-option-missing">{{ t('portal_support_email_missing') }} <a href="{{ url_for('settings_page') }}">{{ t('settings') }}</a></span>{% endif %}
+          </span>
+          <input type="checkbox" name="portal_show_support_email" value="1" {% if settings.portal_show_support_email %}checked{% endif %} class="vodum-toggle">
+        </label>
+        <label class="support-option">
+          <span class="support-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></span>
+          <span class="support-option-body">
+            <span class="support-option-name">{{ t('portal_quick_messages') }}</span>
+            <span class="support-option-help">{{ t('portal_quick_messages_help') }}</span>
+          </span>
+          <input type="checkbox" name="portal_quick_messages_enabled" value="1" {% if settings.portal_quick_messages_enabled %}checked{% endif %} class="vodum-toggle">
+        </label>
+      </div>
+    </div>
+  </section>
+
+  </div>
+  <aside data-portal-pane="settings"{% if portal_tab != 'settings' %} hidden{% endif %} class="portal-settings-checks portal-status rounded-xl border border-slate-800 bg-slate-900 p-5" aria-labelledby="portal-readiness-title">
+    {% set checks_total = portal_readiness.checks|length %}
+    {% set checks_ok = portal_readiness.checks.values()|select|list|length %}
+    <div class="flex items-center justify-between gap-3"><h2 id="portal-readiness-title" class="font-semibold text-slate-100">{{ t('portal_status_title') }}</h2><span class="portal-status-pill" data-on="{{ 'yes' if settings.portal_enabled else 'no' }}">{{ t('portal_status_on') if settings.portal_enabled else t('portal_status_off') }}</span></div>
+    <label class="portal-status-switch {% if not portal_runtime_ready %}is-locked{% endif %}"><span><span class="block text-sm font-medium text-slate-100">{{ t('portal_enable') }}</span><span class="mt-0.5 block text-xs text-slate-500">{{ t('portal_readiness_help') }}</span></span><input type="checkbox" name="portal_enabled" value="1" {% if settings.portal_enabled %}checked{% endif %} {% if not portal_runtime_ready %}disabled{% endif %} class="vodum-toggle"></label>
+    {% if not portal_runtime_ready %}<div class="mt-3 rounded-lg border border-amber-600/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200" role="alert">{{ t("portal_activation_not_ready") }}</div>{% endif %}
+
+    <div class="portal-status-block" data-portal-login-address>
+      <span class="portal-status-label">{{ t('portal_user_login_url') }}</span>
+      <a href="{{ portal_login_url or '#' }}" target="_blank" rel="noopener" class="mt-1 block truncate text-sm text-cyan-300 hover:text-cyan-200 hover:underline" data-portal-login-link>{{ portal_login_url or '—' }}</a>
+      <div class="mt-2 flex gap-2"><button type="button" class="portal-status-button" data-portal-login-copy data-copied-label="{{ t('portal_copied') }}">{{ t('copy') }}</button><a href="{{ portal_login_url or '#' }}" target="_blank" rel="noopener" class="portal-status-button" data-portal-login-open>{{ t('portal_open_login') }} <span aria-hidden="true">↗</span></a></div>
+    </div>
+
+    <details class="portal-status-block portal-status-checks" {% if checks_ok < checks_total %}open{% endif %}>
+      <summary><span class="portal-status-dot" data-ok="{{ 'yes' if checks_ok == checks_total else 'no' }}" aria-hidden="true"></span>{{ t('portal_checks_summary')|replace('{ok}', checks_ok|string)|replace('{total}', checks_total|string) }}<span class="portal-status-chevron" aria-hidden="true">›</span></summary>
+      <ul class="mt-3 space-y-1.5">{% for key, ok in portal_readiness.checks.items() %}<li class="flex items-start gap-2 text-xs {{ 'text-emerald-300' if ok else 'text-rose-300' }}"><span aria-hidden="true">{{ '✓' if ok else '✕' }}</span><span>{{ t('portal_check_' ~ key) }}</span></li>{% endfor %}</ul>
+    </details>
+
+    <div class="portal-status-block" data-user-preview-search data-search-url="{{ url_for('portal_admin_user_search') }}" data-preview-template="{{ url_for('portal_admin_user_preview', user_id=999999999, page='home') }}">
+      <span class="portal-status-label">{{ t('portal_user_preview') }}</span>
+      <p class="mt-1 text-xs text-slate-500">{{ t('portal_user_preview_help') }}</p>
+      <div class="relative mt-2">
+        <input type="search" autocomplete="off" placeholder="{{ t('portal_search_user') }}" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" data-user-search>
+        <div class="absolute z-30 mt-1 hidden max-h-72 w-full overflow-y-auto rounded border border-slate-700 bg-slate-800 shadow-xl" data-user-results></div>
+      </div>
+      <button type="button" disabled class="mt-2 w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50" data-user-preview-button>{{ t('portal_view_user_portal') }} <span aria-hidden="true">→</span></button>
+    </div>
+  </aside>
+</form>
+{% if settings.debug_mode and settings.portal_show_payment %}<form id="portal-payments" data-portal-pane="settings"{% if portal_tab != 'settings' %} hidden{% endif %} method="post" action="{{ url_for('portal_payment_settings_save') }}" class="mt-6 space-y-5 rounded-xl border border-amber-800/60 bg-slate-900 p-5">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h2 class="font-semibold text-slate-100">{{ t('portal_payment_title') }}</h2><p class="mt-1 text-sm text-slate-400">{{ t('payment_links_admin_help') }}</p></div><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="vodum-toggle" name="payment_links_enabled" value="1" {% if payment_links.enabled %}checked{% endif %}>{{ t('payment_links_enable') }}</label></div>
+  <div class="rounded-lg border border-slate-700 bg-slate-950/40 px-4 py-3 text-sm text-slate-300">{{ t('subscription_currency') }}: <strong>{{ payment_links.currency }}</strong><span class="ml-2 text-xs text-slate-500">{{ t('payment_currency_shared_help') }}</span></div>
+  <div class="space-y-3" data-payment-links>
+    {% for link in payment_links.links %}
+    <details class="rounded-lg border border-slate-700 bg-slate-950/40" {% if not link.label %}open{% endif %} data-payment-link>
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3"><span><span class="font-medium">{{ link.label }}</span><span class="ml-2 text-xs {{ 'text-emerald-300' if link.enabled else 'text-slate-500' }}">{{ t('enabled') if link.enabled else t('disabled') }}</span></span><span class="text-sm text-slate-400">{{ t('edit') }}</span></summary>
+      <div class="grid gap-4 border-t border-slate-700 p-4 md:grid-cols-2">
+        <label class="text-sm text-slate-300 md:col-span-2">{{ t('payment_method_type') }}<select name="link_method_type" data-payment-method-type class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><option value="paypal_me" {% if link.method_type == 'paypal_me' %}selected{% endif %}>PayPal.Me</option><option value="wero" {% if link.method_type == 'wero' %}selected{% endif %}>Wero</option><option value="bank_transfer" {% if link.method_type == 'bank_transfer' %}selected{% endif %}>{{ t('payment_bank_transfer') }}</option><option value="custom" {% if link.method_type == 'custom' %}selected{% endif %}>{{ t('payment_custom_method') }}</option></select><span class="mt-1 block text-xs text-slate-500">{{ t('payment_method_type_help') }}</span></label>
+        <label class="text-sm text-slate-300">{{ t('payment_link_label') }}<input name="link_label" value="{{ link.label }}" maxlength="100" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label>
+        <label class="text-sm text-slate-300">{{ t('payment_link_button') }}<input name="link_button_label" value="{{ link.button_label or '' }}" maxlength="100" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label>
+        <label class="text-sm text-slate-300 md:col-span-2">{{ t('payment_link_url') }}<input type="url" name="link_url" value="{{ link.url }}" placeholder="https://…" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><span class="mt-1 block text-xs text-slate-500">{{ t('payment_link_url_typed_help') }}</span></label>
+        <label class="text-sm text-slate-300 md:col-span-2">{{ t('payment_link_description') }}<textarea name="link_description" maxlength="500" rows="2" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2">{{ link.description or '' }}</textarea></label>
+        <label class="text-sm text-slate-300">{{ t('payment_identifier') }}<input name="link_identifier" value="{{ link.details.identifier or '' }}" maxlength="254" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><span class="mt-1 block text-xs text-slate-500">{{ t('payment_identifier_help') }}</span></label>
+        <label class="text-sm text-slate-300">{{ t('payment_secondary_value') }}<input name="link_secondary_value" value="{{ link.details.secondary_value or '' }}" maxlength="254" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><span class="mt-1 block text-xs text-slate-500">{{ t('payment_secondary_value_help') }}</span></label>
+        <label class="text-sm text-slate-300">{{ t('payment_account_holder') }}<input name="link_account_holder" value="{{ link.details.account_holder or '' }}" maxlength="150" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label>
+        <label class="text-sm text-slate-300">BIC<input name="link_bic" value="{{ link.details.bic or '' }}" maxlength="50" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label>
+        <label class="text-sm text-slate-300 md:col-span-2">{{ t('payment_reference_template') }}<input name="link_reference_template" value="{{ link.reference_template or '' }}" maxlength="200" placeholder="VODUM-{username}" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><span class="mt-1 block text-xs text-slate-500">{{ t('payment_reference_template_help') }}</span></label>
+        <label class="text-sm text-slate-300 md:col-span-2">{{ t('payment_link_plan') }}<select name="link_subscription_template_id" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><option value="">{{ t('payment_link_all_plans') }}</option>{% for plan in payment_links.plans %}<option value="{{ plan.id }}" {% if link.subscription_template_id == plan.id %}selected{% endif %}>{{ plan.name }}</option>{% endfor %}</select></label>
+        <label class="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" class="vodum-toggle" name="link_show_amount" value="{{ loop.index0 }}" {% if link.show_amount %}checked{% endif %}>{{ t('payment_show_amount') }}</label>
+        <div class="flex flex-wrap items-center justify-between gap-3 md:col-span-2"><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="vodum-toggle" name="link_enabled" value="{{ loop.index0 }}" {% if link.enabled %}checked{% endif %}>{{ t('enabled') }}</label><div class="flex gap-2"><button type="button" data-payment-link-up class="rounded border border-slate-600 px-3 py-1.5 text-sm">↑</button><button type="button" data-payment-link-down class="rounded border border-slate-600 px-3 py-1.5 text-sm">↓</button><button type="button" data-payment-link-remove class="rounded border border-rose-800 px-3 py-1.5 text-sm text-rose-300 hover:bg-rose-950">{{ t('delete') }}</button></div></div>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  <template data-payment-link-template><details open class="rounded-lg border border-slate-700 bg-slate-950/40" data-payment-link><summary class="cursor-pointer list-none px-4 py-3 font-medium">{{ t('payment_link_new') }}</summary><div class="grid gap-4 border-t border-slate-700 p-4 md:grid-cols-2"><label class="text-sm md:col-span-2">{{ t('payment_method_type') }}<select name="link_method_type" data-payment-method-type class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><option value="paypal_me">PayPal.Me</option><option value="wero">Wero</option><option value="bank_transfer">{{ t('payment_bank_transfer') }}</option><option value="custom" selected>{{ t('payment_custom_method') }}</option></select></label><label class="text-sm">{{ t('payment_link_label') }}<input name="link_label" maxlength="100" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label class="text-sm">{{ t('payment_link_button') }}<input name="link_button_label" maxlength="100" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label data-payment-only="custom" class="text-sm md:col-span-2">{{ t('payment_link_url') }}<input type="url" name="link_url" placeholder="https://…" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label class="text-sm md:col-span-2">{{ t('payment_link_description') }}<textarea name="link_description" maxlength="500" rows="2" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></textarea></label><label class="text-sm">{{ t('payment_identifier') }}<input name="link_identifier" maxlength="254" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label data-payment-only="wero custom" class="text-sm">{{ t('payment_secondary_value') }}<input name="link_secondary_value" maxlength="254" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label data-payment-only="bank_transfer" class="text-sm">{{ t('payment_account_holder') }}<input name="link_account_holder" maxlength="150" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label data-payment-only="bank_transfer" class="text-sm">BIC<input name="link_bic" maxlength="50" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label class="text-sm md:col-span-2">{{ t('payment_reference_template') }}<input name="link_reference_template" maxlength="200" placeholder="VODUM-{username}" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"></label><label class="text-sm md:col-span-2">{{ t('payment_link_plan') }}<select name="link_subscription_template_id" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"><option value="">{{ t('payment_link_all_plans') }}</option>{% for plan in payment_links.plans %}<option value="{{ plan.id }}">{{ plan.name }}</option>{% endfor %}</select></label><label class="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" class="vodum-toggle" name="link_show_amount" checked>{{ t('payment_show_amount') }}</label><div class="flex items-center justify-between md:col-span-2"><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="vodum-toggle" name="link_enabled" checked>{{ t('enabled') }}</label><div class="flex gap-2"><button type="button" data-payment-link-up class="rounded border border-slate-600 px-3 py-1.5">↑</button><button type="button" data-payment-link-down class="rounded border border-slate-600 px-3 py-1.5">↓</button><button type="button" data-payment-link-remove class="rounded border border-rose-800 px-3 py-1.5 text-sm text-rose-300">{{ t('delete') }}</button></div></div></div></details></template>
+  <div class="flex justify-between"><button type="button" data-payment-link-add class="rounded border border-slate-600 bg-slate-800 px-4 py-2 text-sm hover:bg-slate-700">+ {{ t('payment_link_add') }}</button><button type="submit" class="rounded bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">{{ t('save') }}</button></div>
+</form>
+{% endif %}
+<script>
+(() => { const root=document.querySelector('[data-user-preview-search]'); if(!root)return; const input=root.querySelector('[data-user-search]'), results=root.querySelector('[data-user-results]'), button=root.querySelector('[data-user-preview-button]'); let selected=null,timer;
+const label=u=>[u.username,[u.firstname,u.lastname].filter(Boolean).join(' '),u.email].filter(Boolean).join(' — ');
+const hide=()=>{results.classList.add('hidden');results.replaceChildren();};
+input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(selected)button.click();}});
+input.addEventListener('input',()=>{selected=null;button.disabled=true;clearTimeout(timer);const q=input.value.trim();if(q.length<2){hide();return;}timer=setTimeout(async()=>{const response=await fetch(root.dataset.searchUrl+'?q='+encodeURIComponent(q),{headers:{Accept:'application/json'}});const data=await response.json();results.replaceChildren();for(const user of data.users){const option=document.createElement('button');option.type='button';option.className='block w-full px-3 py-2 text-left text-sm hover:bg-slate-700';option.textContent=label(user);option.addEventListener('click',()=>{selected=user;input.value=label(user);button.disabled=false;hide();});results.append(option);}results.classList.toggle('hidden',!data.users.length);},250);});
+button.addEventListener('click',()=>{if(selected)location.href=root.dataset.previewTemplate.replace('999999999',String(selected.id));});document.addEventListener('click',event=>{if(!root.contains(event.target))hide();}); })();
+(() => { const toggle=document.querySelector('[data-portal-local-auth]'), policy=document.getElementById('portal-password-policy'); if(!toggle||!policy)return; const update=()=>policy.classList.toggle('hidden',!toggle.checked); toggle.addEventListener('change',update); update(); })();
+(() => { const toggle=document.querySelector('[data-portal-requests-toggle]'), tab=document.querySelector('[data-portal-tab="requests"]'); if(!toggle||!tab)return; const update=()=>{tab.hidden=!toggle.checked||toggle.disabled;}; toggle.addEventListener('change',update); update(); })();
+(() => { const text=document.querySelector('[data-portal-support-text]'), count=document.querySelector('[data-portal-support-count]'); if(!text||!count)return; text.addEventListener('input',()=>{count.textContent=`${text.value.length} / 5000`;}); })();
+(() => { const toggle=document.querySelector('[data-portal-request-quota-toggle]'), fields=document.querySelector('[data-portal-request-quota-fields]'); if(!toggle||!fields)return; const update=()=>fields.toggleAttribute('data-off',!toggle.checked); toggle.addEventListener('change',update); update(); })();
+(() => { const toggle=document.querySelector('[data-portal-viewer-rank-toggle]'), tab=document.querySelector('[data-portal-tab="ranking"]'); if(!toggle||!tab)return; const update=()=>tab.hidden=!toggle.checked; toggle.addEventListener('change',update); update(); })();
+(() => { const toggle=document.querySelector('[data-portal-support-toggle]'), tab=document.querySelector('[data-portal-tab="support"]'); if(!toggle||!tab)return; const update=()=>tab.hidden=!toggle.checked; toggle.addEventListener('change',update); update(); })();
+(() => { const input=document.querySelector('[data-portal-public-url]'), link=document.querySelector('[data-portal-login-link]'), open=document.querySelector('[data-portal-login-open]'); if(!input||!link||!open)return;
+const loginUrl=value=>{try{const url=new URL(value.trim());let path=url.pathname.replace(/\/+$/,'');if(!path.endsWith('/portal/login'))path=path.endsWith('/portal')?path+'/login':path+'/portal/login';url.pathname=path;url.search='';url.hash='';return url.toString().replace(/\/$/,'');}catch{return '';}};
+const copy=document.querySelector('[data-portal-login-copy]');copy?.addEventListener('click',async()=>{const value=loginUrl(input.value);if(!value)return;try{await navigator.clipboard.writeText(value);const text=copy.textContent;copy.textContent=copy.dataset.copiedLabel;setTimeout(()=>{copy.textContent=text;},1500);}catch{}});
+const update=()=>{const value=loginUrl(input.value),href=value||'#';link.textContent=value||'—';link.href=href;open.href=href;if(copy)copy.disabled=!value;link.classList.toggle('pointer-events-none',!value);open.classList.toggle('pointer-events-none',!value);open.classList.toggle('opacity-50',!value);};input.addEventListener('input',update);update(); })();
+(() => { const list=document.querySelector('[data-payment-links]'), template=document.querySelector('[data-payment-link-template]'), add=document.querySelector('[data-payment-link-add]');if(!list||!template||!add)return;const renumber=()=>list.querySelectorAll('[data-payment-link]').forEach((row,index)=>row.querySelectorAll('[name="link_enabled"],[name="link_show_amount"]').forEach(input=>input.value=String(index)));const bind=root=>{const type=root.querySelector('[data-payment-method-type]');const updateFields=()=>root.querySelectorAll('[data-payment-only]').forEach(field=>field.classList.toggle('hidden',!field.dataset.paymentOnly.split(' ').includes(type?.value)));type?.addEventListener('change',updateFields);updateFields();root.querySelector('[data-payment-link-remove]')?.addEventListener('click',()=>{root.remove();renumber();});root.querySelector('[data-payment-link-up]')?.addEventListener('click',()=>{if(root.previousElementSibling)list.insertBefore(root,root.previousElementSibling);renumber();});root.querySelector('[data-payment-link-down]')?.addEventListener('click',()=>{if(root.nextElementSibling)list.insertBefore(root.nextElementSibling,root);renumber();});};list.querySelectorAll('[data-payment-link]').forEach(bind);add.addEventListener('click',()=>{const node=template.content.firstElementChild.cloneNode(true);list.append(node);bind(node);renumber();});renumber(); })();
+</script>
+{% if portal_banners_enabled %}
+{% macro portal_banner_fields(banner) %}
+{% set level_now = banner.level if banner else 'info' %}
+<div class="banner-form" data-portal-banner-form>
+  <div>
+    <span class="banner-field-label">{{ t('portal_banner_message') }}</span>
+    <textarea name="message" rows="2" maxlength="1000" required aria-label="{{ t('portal_banner_message') }}" class="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" data-portal-banner-message>{{ banner.message if banner else '' }}</textarea>
+    <span class="mt-1 block text-xs text-slate-500">{{ t('portal_banner_message_help') }}</span>
+    <div class="banner-preview">
+      <div class="portal-banner portal-banner-{{ level_now }}" data-portal-banner-preview aria-label="{{ t('portal_banner_preview') }}"><svg class="portal-banner-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.25v3.25a.75.75 0 0 0 1.5 0v-4A.75.75 0 0 0 10 9H9Z" clip-rule="evenodd"/></svg><p class="portal-banner-message" data-portal-banner-preview-text data-empty="{{ t('portal_banner_preview_empty') }}">{{ (banner.message if banner else '') or t('portal_banner_preview_empty') }}</p></div>
+    </div>
+  </div>
+
+  <div class="banner-row">
+    <div>
+      <span class="banner-field-label">{{ t('portal_banner_level') }}</span>
+      <div class="banner-levels">
+        {% for level in ['info', 'warning', 'critical'] %}
+        <label class="banner-level" data-level="{{ level }}"><input type="radio" name="level" value="{{ level }}" {% if level_now == level %}checked{% endif %} data-portal-banner-level><span class="banner-level-dot" aria-hidden="true"></span>{{ t('portal_banner_level_' ~ level) }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <span class="banner-field-label">{{ t('portal_banner_audience') }}</span>
+      <div class="banner-choices">
+        <label class="banner-choice"><input type="radio" name="target" value="all" data-portal-banner-target {% if not banner or banner.target_all %}checked{% endif %}><span>{{ t('portal_banner_audience_all') }}</span></label>
+        <label class="banner-choice"><input type="radio" name="target" value="servers" data-portal-banner-target {% if banner and not banner.target_all %}checked{% endif %} {% if not portal_banner_servers %}disabled{% endif %}><span>{{ t('portal_banner_audience_servers') }}</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="{% if not banner or banner.target_all %}hidden{% endif %}" data-portal-banner-servers><span class="block text-xs text-slate-500">{{ t('portal_banner_servers') }}</span><div class="mt-2 grid gap-2 sm:grid-cols-2">{% for server in portal_banner_servers %}<label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm hover:border-slate-600"><input type="checkbox" name="server_ids" value="{{ server.id }}" {% if banner and server.id in banner.server_ids %}checked{% endif %} class="h-4 w-4 shrink-0 rounded border-slate-600"><span class="min-w-0 break-words">{{ server.name or ('#' ~ server.id) }}</span><span class="ml-auto text-xs text-slate-500">{{ (server.type or '')|capitalize }}</span></label>{% endfor %}</div></div>
+
+  <div>
+    <span class="banner-field-label">{{ t('portal_banner_schedule') }} <span class="banner-field-hint">{{ t('portal_banner_timezone_help') }} <strong>{{ portal_banner_timezone }}</strong></span></span>
+    <div class="banner-row">
+      <label class="text-xs text-slate-400">{{ t('portal_banner_starts_at') }}<input type="datetime-local" name="starts_at" required value="{{ banner.starts_at_input if banner else '' }}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"></label>
+      <label class="text-xs text-slate-400">{{ t('portal_banner_ends_at') }}<input type="datetime-local" name="ends_at" value="{{ banner.ends_at_input if banner else '' }}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"><span class="mt-1 block text-xs text-slate-500">{{ t('portal_banner_ends_at_help') }}</span></label>
+    </div>
+  </div>
+  <div class="banner-choices">
+    <label class="banner-choice"><input type="checkbox" class="vodum-toggle" name="enabled" value="1" {% if not banner or banner.enabled %}checked{% endif %}><span>{{ t('enabled') }}</span></label>
+    <label class="banner-choice"><input type="checkbox" class="vodum-toggle" name="dismissible" value="1" {% if not banner or banner.dismissible %}checked{% endif %}><span>{{ t('portal_banner_dismissible') }}</span></label>
+  </div>
+</div>
+{% endmacro %}
+<section id="portal-banners" data-portal-pane="banners"{% if portal_tab != 'banners' %} hidden{% endif %} class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+  <h2 class="font-semibold text-slate-100">{{ t('portal_banners_title') }}</h2>
+  <p class="mt-1 text-sm text-slate-400">{{ t('portal_banners_help') }}</p>
+  {% set banner_level_classes = {'info': 'bg-cyan-900/40 text-cyan-300', 'warning': 'bg-amber-950 text-amber-300', 'critical': 'bg-rose-950 text-rose-300'} %}
+  <div class="banner-layout">
+    <aside class="banner-side">
+      <button type="button" class="banner-new-button" data-banner-open="new"><span class="banner-new-plus" aria-hidden="true">+</span>{{ t('portal_banner_new') }}</button>
+      <div class="banner-list">
+      {% for banner in portal_banners_admin %}
+        <button type="button" class="banner-item" data-level="{{ banner.level }}" data-banner-open="{{ banner.id }}">
+          <span class="flex flex-wrap items-center gap-2"><span class="rounded px-2 py-0.5 text-xs font-medium {{ banner_level_classes[banner.level] }}">{{ t('portal_banner_level_' ~ banner.level) }}</span><span class="banner-status" data-status="{{ banner.status }}">{{ t('portal_banner_status_' ~ banner.status) }}</span><span class="banner-item-edit">{{ t('edit') }}</span></span>
+          <span class="banner-item-text">{{ banner.message }}</span>
+        </button>
+      {% else %}
+        <div class="banner-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>{{ t('portal_banners_empty') }}</span></div>
+      {% endfor %}
+      </div>
+    </aside>
+    <div class="banner-editor">
+      <form method="post" action="{{ url_for('portal_banner_create') }}" data-banner-editor="new">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <h3 class="banner-editor-title">{{ t('portal_banner_new') }}</h3>
+        {{ portal_banner_fields(none) }}
+        <div class="banner-editor-actions"><button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">{{ t('portal_banner_create') }}</button></div>
+      </form>
+      {% for banner in portal_banners_admin %}
+      <form method="post" action="{{ url_for('portal_banner_update', banner_id=banner.id) }}" data-banner-editor="{{ banner.id }}" hidden>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <h3 class="banner-editor-title">{{ t('edit') }}</h3>
+        {{ portal_banner_fields(banner) }}
+        <div class="banner-editor-actions"><button type="submit" form="portal-banner-delete-{{ banner.id }}" class="rounded-lg border border-rose-800 px-4 py-2 text-sm text-rose-300 hover:bg-rose-950">{{ t('delete') }}</button><button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark">{{ t('save') }}</button></div>
+      </form>
+      <form id="portal-banner-delete-{{ banner.id }}" method="post" action="{{ url_for('portal_banner_delete', banner_id=banner.id) }}" class="hidden" data-confirm="{{ t('portal_banner_delete_confirm') }}" data-confirm-title="{{ t('delete') }}" data-confirm-label="{{ t('delete') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% include "partials/confirm_modal.html" %}
+<script>
+(() => { const root=document.getElementById('portal-banners'); if(!root)return; const editors=[...root.querySelectorAll('[data-banner-editor]')], buttons=[...root.querySelectorAll('[data-banner-open]')];
+const open=id=>{editors.forEach(form=>{form.hidden=form.dataset.bannerEditor!==id;});buttons.forEach(button=>button.toggleAttribute('data-active',button.dataset.bannerOpen===id));};
+buttons.forEach(button=>button.addEventListener('click',()=>{open(button.dataset.bannerOpen);if(window.matchMedia('(max-width: 1023px)').matches)root.querySelector('.banner-editor')?.scrollIntoView({behavior:'smooth',block:'start'});}));
+open('new'); })();
+(() => { document.querySelectorAll('[data-portal-banner-form]').forEach(form=>{ const box=form.querySelector('[data-portal-banner-preview]'), text=form.querySelector('[data-portal-banner-preview-text]'), message=form.querySelector('[data-portal-banner-message]'); if(!box||!text||!message)return; const update=()=>{ const level=form.querySelector('[data-portal-banner-level]:checked')?.value||'info'; box.className=`portal-banner portal-banner-${level}`; text.textContent=message.value.trim()?message.value:text.dataset.empty; }; message.addEventListener('input',update); form.querySelectorAll('[data-portal-banner-level]').forEach(input=>input.addEventListener('change',update)); update(); }); })();
+(() => { document.querySelectorAll('[data-portal-banner-form]').forEach(form=>{ const servers=form.querySelector('[data-portal-banner-servers]'); const update=()=>servers?.classList.toggle('hidden',form.querySelector('[data-portal-banner-target]:checked')?.value!=='servers'); form.querySelectorAll('[data-portal-banner-target]').forEach(input=>input.addEventListener('change',update)); update(); }); })();
+</script>
+{% endif %}
+<script>
+(() => { const tabs=[...document.querySelectorAll('[data-portal-tab]')], input=document.querySelector('[data-portal-tab-input]'); if(!tabs.length)return;
+const show=name=>{tabs.forEach(tab=>{const active=tab.dataset.portalTab===name;tab.classList.toggle('border-primary',active);tab.classList.toggle('text-primary',active);tab.classList.toggle('border-transparent',!active);tab.classList.toggle('text-slate-400',!active);tab.classList.toggle('hover:text-slate-200',!active);if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');});
+document.querySelectorAll('[data-portal-pane]').forEach(node=>{node.hidden=!node.dataset.portalPane.split(' ').includes(name);});if(input)input.value=name;
+const url=new URL(location.href);if(name==='settings')url.searchParams.delete('tab');else url.searchParams.set('tab',name);history.replaceState(null,'',url);};
+tabs.forEach(tab=>tab.addEventListener('click',event=>{event.preventDefault();show(tab.dataset.portalTab);}));
+document.querySelectorAll('[data-portal-goto]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();show(link.dataset.portalGoto);window.scrollTo({top:0,behavior:'smooth'});}));
+[['[data-portal-support-toggle]','support'],['[data-portal-requests-toggle]','requests'],['[data-portal-viewer-rank-toggle]','ranking']].forEach(([selector,name])=>document.querySelector(selector)?.addEventListener('change',event=>{if(!event.target.checked&&input?.value===name)show('settings');})); })();
+</script>
+<script>
+(() => { const form=document.getElementById('portal-settings-form'); if(!form||!form.dataset.portalAutosave)return;
+const manual=new Set(['_csrf_token','portal_tab','portal_public_url','portal_support_content']);
+const csrf=form.querySelector('input[name="_csrf_token"]')?.value||'';
+const textDirty=()=>[...form.querySelectorAll('[name="portal_public_url"],[name="portal_support_content"]')].some(el=>el.value!==el.defaultValue);
+const reloadAfter=new Set(['portal_show_payment','portal_show_viewer_rank','portal_viewer_rank_days']);
+const timers=new Map(); let reverting=false;
+const note=(input,text,ok)=>{const host=input.closest('label')||input.parentElement;host.classList.add('autosave-host');let el=host.querySelector(':scope > .autosave-note');if(!el){el=document.createElement('span');el.className='autosave-note';el.setAttribute('role','status');host.appendChild(el);}el.textContent=text;el.dataset.state=ok?'ok':'error';clearTimeout(el._t);el._t=setTimeout(()=>el.remove(),ok?2000:5000);};
+const valueOf=input=>input.type==='checkbox'?(input.checked?'1':''):input.value;
+const remember=input=>{if(input.type==='radio')form.querySelectorAll(`[name="${input.name}"]`).forEach(r=>r.dataset.savedChecked=r.checked?'1':'');else if(input.type==='checkbox')input.dataset.savedValue=input.checked?'1':'';else input.dataset.savedValue=input.value;};
+const revert=input=>{reverting=true;try{if(input.type==='radio'){const prev=[...form.querySelectorAll(`[name="${input.name}"]`)].find(r=>r.dataset.savedChecked==='1');if(prev){prev.checked=true;prev.dispatchEvent(new Event('change',{bubbles:true}));}}else if(input.type==='checkbox'){input.checked=input.dataset.savedValue==='1';input.dispatchEvent(new Event('change',{bubbles:true}));}else{input.value=input.dataset.savedValue??input.defaultValue;input.dispatchEvent(new Event('change',{bubbles:true}));}}finally{reverting=false;}};
+const save=async input=>{if(input.type!=='checkbox'&&input.type!=='radio'&&!input.checkValidity()){note(input,input.validationMessage||form.dataset.autosaveFailed,false);revert(input);return;}
+const body=new URLSearchParams({field:input.name,value:valueOf(input)});
+try{const response=await fetch(form.dataset.portalAutosave,{method:'POST',headers:{'Accept':'application/json','X-CSRF-Token':csrf},body,credentials:'same-origin'});const data=await response.json().catch(()=>({}));
+if(!response.ok||!data.ok){note(input,(data.errors||[]).join(' ')||form.dataset.autosaveFailed,false);revert(input);return;}
+remember(input);note(input,form.dataset.autosaveSaved,true);
+const pill=document.querySelector('.portal-status-pill');if(pill){pill.dataset.on=data.enabled?'yes':'no';pill.textContent=data.enabled?form.dataset.statusOn:form.dataset.statusOff;}
+if(reloadAfter.has(input.name)&&!textDirty())setTimeout(()=>location.reload(),600);}
+catch(error){note(input,form.dataset.autosaveFailed,false);revert(input);}};
+form.querySelectorAll('input[name],select[name]').forEach(input=>{if(manual.has(input.name)||input.type==='hidden')return;remember(input);
+input.addEventListener('change',()=>{if(reverting||input.disabled)return;if(input.type==='radio'&&!input.checked)return;clearTimeout(timers.get(input.name));timers.set(input.name,setTimeout(()=>save(input),input.type==='number'?500:0));});
+if(input.type==='number')input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();input.blur();}});});
+})();
+</script>
+{% endblock %}

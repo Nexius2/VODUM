@@ -1,0 +1,18 @@
+{% set referral_data = referral if referral is defined and referral else profile %}
+<section id="referral" class="portal-card" aria-labelledby="referral-title">
+  <h2 id="referral-title" class="text-lg font-semibold">{{ t('portal_account_referral') }}</h2>
+  <div class="mt-4 grid gap-5 sm:grid-cols-2">
+    <div>
+      <h3 class="text-sm font-semibold text-slate-300">{{ t('referrer') }}</h3>
+      <p class="mt-2 text-sm text-slate-300">{% if referral_data and referral_data.referrer %}{{ referral_data.referrer.username or t('not_available') }}{% else %}{{ t('no_referrer') }}{% endif %}</p>
+    </div>
+    <div>
+      <h3 class="text-sm font-semibold text-slate-300">{{ t('referred_users') }}</h3>
+      {% if referral_data and referral_data.referred_users %}
+      <ul class="mt-2 flex flex-wrap gap-2 text-sm text-slate-300">
+        {% for referred in referral_data.referred_users %}<li class="rounded-lg bg-slate-800 px-3 py-1.5">{{ referred.username or t('not_available') }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="mt-2 text-sm text-slate-400">{{ t('no_referred_users') }}</p>{% endif %}
+    </div>
+  </div>
+</section>

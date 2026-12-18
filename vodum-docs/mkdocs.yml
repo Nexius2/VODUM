@@ -1,0 +1,164 @@
+site_name: VODUM Docs
+site_description: Manage Plex and Jellyfin users, subscriptions, collections and your user portal with VODUM.
+site_url: https://nexius2.github.io/vodum-docs/
+use_directory_urls: true
+repo_name: Nexius2/vodum-docs
+repo_url: https://github.com/Nexius2/vodum-docs
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: en
+  logo: assets/images/vodum.png
+  favicon: assets/images/vodum.png
+  font: false
+  features:
+    - navigation.tabs
+    - navigation.indexes
+    - navigation.tracking
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - content.action.view
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - def_list
+  - footnotes
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+extra_css:
+  - assets/stylesheets/extra.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Nexius2/VODUM
+      name: VODUM on GitHub
+
+nav:
+- Home: index.md
+- Installation:
+  - Installation & upgrades: getting-started.md
+  - Deployment configuration: configuration.md
+  - Security: security.md
+  - Troubleshooting: troubleshooting.md
+  - FAQ: faq.md
+  - What's new: whats-new.md
+- Administration:
+  - navigation.md
+  - Dashboard: dashboard.md
+  - Monitoring:
+    - Overview: monitoring.md
+    - Now Playing: administration/monitoring/now-playing.md
+    - Location: monitoring-map.md
+    - Policies: policies.md
+    - Usage risk: administration/monitoring/usage-risk.md
+    - Activity: administration/monitoring/activity.md
+    - History: administration/monitoring/history.md
+    - Libraries: library-growth.md
+    - Users: administration/monitoring/users.md
+    - Servers: administration/monitoring/servers.md
+    - User portal: administration/monitoring/user-portal.md
+  - Users:
+    - Users:
+      - users.md
+      - Referrals: referrals.md
+      - Referral settings: administration/users/referral-settings.md
+      - User details:
+        - General: administration/users/general.md
+        - Monitoring: administration/users/monitoring.md
+        - Access: administration/users/access.md
+        - Notification history: administration/users/notifications.md
+        - Media information: administration/users/media.md
+    - Subscriptions:
+      - administration/subscriptions/index.md
+      - Plans: administration/subscriptions/plans.md
+      - Assignments: administration/subscriptions/assignments.md
+      - Policies: administration/subscriptions/policies.md
+      - Gifts: administration/subscriptions/gifts.md
+      - Settings: administration/subscriptions/settings.md
+    - Communications:
+      - administration/communications/index.md
+      - Inbox: administration/communications/inbox.md
+      - Campaigns: administration/communications/campaigns.md
+      - Templates: administration/communications/templates.md
+      - History: administration/communications/history.md
+      - Settings: administration/communications/settings.md
+    - User portal:
+      - Settings: user-portal.md
+      - Help and support: administration/portal/support.md
+      - Banners: administration/portal/banners.md
+  - Servers:
+    - Servers & libraries:
+      - Servers: servers-libraries.md
+      - Libraries: administration/servers/libraries.md
+    - Compliance:
+      - Overview: server-configuration.md
+      - Settings: administration/compliance/settings.md
+      - Profiles: administration/compliance/profiles.md
+      - Groups: administration/compliance/groups.md
+      - History: administration/compliance/history.md
+    - Migrations: migrations.md
+  - Media:
+    - Collections:
+      - Catalog:
+        - collections/index.md
+        - Models & sources: collection-sources.md
+        - Your library: collections/local-library.md
+        - Rankings & anime: collections/rankings.md
+        - Streaming & geography: collections/streaming.md
+        - Themes & discovery: collections/discovery.md
+        - Sagas & origin collections: collections/sagas.md
+      - My collections: administration/collections/my-collections.md
+      - Lists: collections/lists.md
+      - History: administration/collections/history.md
+      - Configuration: collections/configuration.md
+    - Curation: curation.md
+  - VODUM:
+    - Settings: settings.md
+    - Backup & Import: backup.md
+    - Tasks: tasks.md
+    - Logs: logs.md
+    - Documentation: administration/documentation.md
+    - About: about.md
+- User portal:
+  - portal/index.md
+  - Sign in & activation: portal/sign-in.md
+  - My profile: portal/profile.md
+  - System status: portal/system-status.md
+  - Media requests: portal/requests.md
+  - Monitoring: portal/monitoring.md
+  - Subscription: portal/subscription.md
+  - Help and support: portal/support.md

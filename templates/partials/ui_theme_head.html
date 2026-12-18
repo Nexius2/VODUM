@@ -1,0 +1,2 @@
+{# Admin interface theme: Classic loads nothing extra. #}
+{% if ui_theme_stylesheet %}<link rel="stylesheet" href="{{ url_for('static', filename=ui_theme_stylesheet, v=g.app_version|default('dev')) }}">{% endif %}
