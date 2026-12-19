@@ -1,0 +1,7 @@
+{# Header star: the member's place among the biggest viewers, explained on hover or tap. #}
+{% set rank_help = t('portal_viewer_rank_star_help')|replace('{rank}', viewer_rank.rank|string)|replace('{days}', viewer_rank.days|string) %}
+<span class="portal-viewer-rank" tabindex="0" role="img" aria-label="{{ rank_help }}" data-portal-viewer-rank="{{ viewer_rank.rank }}">
+  <svg class="portal-viewer-rank-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z"/></svg>
+  <span class="portal-viewer-rank-number{{ ' portal-viewer-rank-long' if viewer_rank.rank >= 100 else '' }}" aria-hidden="true">{{ viewer_rank.rank }}</span>
+  <span class="portal-viewer-rank-tip" aria-hidden="true">{{ rank_help }}</span>
+</span>

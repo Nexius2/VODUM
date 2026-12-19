@@ -1,0 +1,347 @@
+/* VODUM admin theme: Cinema (warm blacks, logo orange).
+   Loaded only when Settings > General > Interface theme is "cinema".
+   It only redefines Tailwind variables and a few shared rules: templates are
+   unchanged, and the Classic theme (no file loaded) stays the reference.
+   Fonts are self-hosted (SIL OFL 1.1, see static/fonts/<family>/OFL.txt). */
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/barlow-condensed/barlow-condensed-latin-ext-500-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/barlow-condensed/barlow-condensed-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/barlow-condensed/barlow-condensed-latin-ext-600-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/barlow-condensed/barlow-condensed-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/barlow-condensed/barlow-condensed-latin-ext-700-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/barlow-condensed/barlow-condensed-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-ext-500-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:500;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-ext-600-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:600;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-ext-700-normal.woff2") format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/instrument-sans/instrument-sans-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+
+html[data-theme="cinema"]{
+  color-scheme:dark;
+  --font-sans:"Instrument Sans",ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji";
+  --font-display:"Barlow Condensed","Instrument Sans",ui-sans-serif,system-ui,sans-serif;
+  --color-slate-50:#f8f3ec;
+  --color-slate-100:#efe7db;
+  --color-slate-200:#ddd3c5;
+  --color-slate-300:#c2b7a8;
+  --color-slate-400:#a09485;
+  --color-slate-500:#7a6e60;
+  --color-slate-600:#554b40;
+  --color-slate-700:#3a3229;
+  --color-slate-800:#26211b;
+  --color-slate-900:#171410;
+  --color-slate-950:#0e0c0a;
+  --color-gray-50:#f8f3ec;
+  --color-gray-100:#efe7db;
+  --color-gray-200:#ddd3c5;
+  --color-gray-300:#c2b7a8;
+  --color-gray-400:#a09485;
+  --color-gray-500:#7a6e60;
+  --color-gray-600:#554b40;
+  --color-gray-700:#3a3229;
+  --color-gray-800:#26211b;
+  --color-gray-900:#171410;
+  --color-gray-950:#0e0c0a;
+  --color-indigo-50:#fff6e8;
+  --color-indigo-100:#feeac9;
+  --color-indigo-200:#fcd391;
+  --color-indigo-300:#f9b95a;
+  --color-indigo-400:#f6a537;
+  --color-indigo-500:#f39a1e;
+  --color-indigo-600:#c26a0a;
+  --color-indigo-700:#a3570a;
+  --color-indigo-800:#87500d;
+  --color-indigo-900:#5e390e;
+  --color-indigo-950:#3a2208;
+  --color-violet-950:#3f2101;
+  --color-blue-50:#fff6e8;
+  --color-blue-100:#feeac9;
+  --color-blue-200:#fcd391;
+  --color-blue-300:#f9b95a;
+  --color-blue-400:#f6a537;
+  --color-blue-500:#f39a1e;
+  --color-blue-600:#c26a0a;
+  --color-blue-700:#a3570a;
+  --color-blue-800:#87500d;
+  --color-blue-900:#5e390e;
+  --color-blue-950:#3a2208;
+  --color-primary:#f39a1e;
+  --color-primary-dark:#d9820c;
+  --radius-sm:2px;--radius-md:3px;--radius-lg:4px;--radius-xl:5px;--radius-2xl:6px;--radius-3xl:8px;
+  --vodum-accent-contrast:#1a1006;
+}
+/* Secondary blue actions (e.g. Tasks > Run) follow the accent like indigo.
+   Orange is light: keep text readable on filled accent buttons. */
+html[data-theme="cinema"] :is(.bg-primary,.bg-indigo-400,.bg-indigo-500,.bg-indigo-600,.bg-blue-500,.bg-blue-600).text-white,
+html[data-theme="cinema"] :is(.bg-primary,.bg-indigo-400,.bg-indigo-500,.bg-indigo-600,.bg-blue-500,.bg-blue-600) > .text-white{color:var(--vodum-accent-contrast)}
+html[data-theme="cinema"] body{font-feature-settings:"tnum" 0}
+html[data-theme="cinema"] :where(td,th,.tabular-nums){font-variant-numeric:tabular-nums}
+/* Page titles: condensed, cinema marquee style. */
+html[data-theme="cinema"] :is(.admin-shell h1,main h1){font-family:var(--font-display);font-weight:600;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}
+html[data-theme="cinema"] .admin-shell h1.text-xl{font-size:1.6rem}
+html[data-theme="cinema"] main h2,
+html[data-theme="cinema"] main h3.text-lg{font-family:var(--font-display);font-weight:600;letter-spacing:.03em}
+/* Sidebar: active item marked by an orange bar instead of a grey pill. */
+html[data-theme="cinema"] #desktopSidebar nav a.text-primary,
+html[data-theme="cinema"] #mobileMenuNav a.text-primary{background:transparent;box-shadow:inset 3px 0 0 var(--color-primary);border-radius:0}
+html[data-theme="cinema"] .flatpickr-calendar{background:var(--color-slate-900)!important;border-color:var(--color-slate-800)!important}
+html[data-theme="cinema"] .flatpickr-day.selected,
+html[data-theme="cinema"] .flatpickr-day.startRange,
+html[data-theme="cinema"] .flatpickr-day.endRange{background:var(--color-primary)!important;border-color:var(--color-primary)!important;color:var(--vodum-accent-contrast)!important}
+html[data-theme="cinema"] .flatpickr-day.today{border-color:var(--color-primary)!important}
+html[data-theme="cinema"] .flatpickr-day:hover{background:color-mix(in oklab,var(--color-primary) 18%,transparent)!important}
+
+/* Mobile dock: the active tab and keyboard focus use the theme accent */
+html[data-theme="cinema"] .admin-dock [aria-current=page],
+html[data-theme="cinema"] .admin-dock [aria-expanded=true]{color:var(--color-primary);background:color-mix(in oklab,var(--color-primary) 14%,transparent)}
+html[data-theme="cinema"] .admin-shell :is(a,button,input,select,summary):focus-visible{outline-color:var(--color-primary)}
+
+/* Native form controls: focus outline and checkbox/radio colour follow the theme */
+html[data-theme="cinema"]{accent-color:var(--color-primary)}
+:where(html[data-theme="cinema"]) :where(input,select,textarea,button,a,summary,[tabindex]):focus-visible{outline-color:var(--color-primary)}
+
+/* BEGIN GENERATED COLOURS (tools/theme_colors.py) */
+html[data-theme="cinema"]{
+  --vc-020617:#0b0603;
+  --vc-020617-a20:rgba(11,6,3,0.2);
+  --vc-020617-a38:rgba(11,6,3,0.38);
+  --vc-020617-a40:rgba(11,6,3,0.4);
+  --vc-020617-a42:rgba(11,6,3,0.42);
+  --vc-020617-a60:rgba(11,6,3,0.6);
+  --vc-020617-a62:rgba(11,6,3,0.62);
+  --vc-020617-a65:rgba(11,6,3,0.65);
+  --vc-020617-a68:rgba(11,6,3,0.68);
+  --vc-020617-a70:rgba(11,6,3,0.7);
+  --vc-020617-a72:rgba(11,6,3,0.72);
+  --vc-020617-a79:rgba(11,6,3,0.788235);
+  --vc-020617-a82:rgba(11,6,3,0.82);
+  --vc-020617-a84:rgba(11,6,3,0.84);
+  --vc-020617-a86:rgba(11,6,3,0.86);
+  --vc-020617-a88:rgba(11,6,3,0.88);
+  --vc-020617-a90:rgba(11,6,3,0.9);
+  --vc-020617-a94:rgba(11,6,3,0.94);
+  --vc-020617-a96:rgba(11,6,3,0.96);
+  --vc-070e1d:#120e09;
+  --vc-080f1e:#130f0a;
+  --vc-091223:#16110c;
+  --vc-0a1020:#14100b;
+  --vc-0b1120:#15110c;
+  --vc-0b1220:#15110d;
+  --vc-0b1222:#16120d;
+  --vc-0b1324:#17130d;
+  --vc-0b1424:#18130e;
+  --vc-0b1425-a96:rgba(24,19,14,0.960784);
+  --vc-0c1424:#18130e;
+  --vc-0d1727:#1b1611;
+  --vc-0e1729:#1b1611;
+  --vc-0f172a:#1c1711;
+  --vc-0f172a-a18:rgba(28,23,17,0.18);
+  --vc-0f172a-a2:rgba(28,23,17,0.02);
+  --vc-0f172a-a5:rgba(28,23,17,0.05);
+  --vc-0f172a-a8:rgba(28,23,17,0.08);
+  --vc-0f172a-a90:rgba(28,23,17,0.9);
+  --vc-10172a:#1c1711;
+  --vc-10192b:#1d1813;
+  --vc-10192b-a90:rgba(29,24,19,0.901961);
+  --vc-10192c:#1e1813;
+  --vc-101a2e:#1f1913;
+  --vc-101b2e:#201a14;
+  --vc-111827:#1c1713;
+  --vc-111a2e:#1f1a13;
+  --vc-111b32:#211b14;
+  --vc-111d30-a96:rgba(33,28,22,0.960784);
+  --vc-111d31:#221c16;
+  --vc-111f34:#241e17;
+  --vc-121b30:#201b14;
+  --vc-121d31:#221c16;
+  --vc-131e33:#231d17;
+  --vc-141e30:#221d17;
+  --vc-141f32:#231e18;
+  --vc-152136:#262019;
+  --vc-16213a:#27211a;
+  --vc-171a34:#221c15;
+  --vc-17213a:#27211a;
+  --vc-172237:#27211b;
+  --vc-172239:#28211a;
+  --vc-172338:#28221b;
+  --vc-17243a:#29231c;
+  --vc-182239:#28221b;
+  --vc-182339:#28221b;
+  --vc-191a33:#221c15;
+  --vc-192339:#29221c;
+  --vc-1a2540:#2b251e;
+  --vc-1b2440:#2b241d;
+  --vc-1c2940:#2e2821;
+  --vc-1d2140:#29231c;
+  --vc-1d2940:#2f2821;
+  --vc-1e1b4b:#371c01;
+  --vc-1e293b:#2d2822;
+  --vc-1e293b-a45:rgba(45,40,34,0.45);
+  --vc-1e293b-a60:rgba(45,40,34,0.6);
+  --vc-1e293b-a70:rgba(45,40,34,0.7);
+  --vc-1e293b-a85:rgba(45,40,34,0.85);
+  --vc-22304a:#362f28;
+  --vc-242443:#2d2720;
+  --vc-24253f:#2d2720;
+  --vc-24263f:#2e2720;
+  --vc-25243e:#2d261f;
+  --vc-252d46:#342d26;
+  --vc-253047:#362f28;
+  --vc-253148:#363029;
+  --vc-26213d:#2b251e;
+  --vc-263147:#363029;
+  --vc-263249:#37312a;
+  --vc-26324a:#38312a;
+  --vc-26334a:#38322a;
+  --vc-26344b:#39322b;
+  --vc-27324e:#38322a;
+  --vc-27364c:#3b342d;
+  --vc-28334a:#39322b;
+  --vc-28334b:#39322b;
+  --vc-292042:#2c261f;
+  --vc-29374e:#3c352e;
+  --vc-2a2f5a:#4e2a01;
+  --vc-2b3750:#3d362f;
+  --vc-2b3a57:#403931;
+  --vc-2b3b54:#403932;
+  --vc-2c3951:#3f3830;
+  --vc-2d3952:#3f3830;
+  --vc-2e2547:#312b23;
+  --vc-303b50:#403a33;
+  --vc-30405a:#453e37;
+  --vc-312e81:#5a3101;
+  --vc-322640:#322b24;
+  --vc-334155:#453f38;
+  --vc-334155-a35:rgba(69,63,56,0.35);
+  --vc-33415b:#474038;
+  --vc-33435b:#484139;
+  --vc-34405a:#463f37;
+  --vc-35425b:#484139;
+  --vc-363658:#403931;
+  --vc-37306b:#572f01;
+  --vc-39435d:#49423b;
+  --vc-394560:#4b443c;
+  --vc-3b4a66:#504941;
+  --vc-3b4a6b:#504941;
+  --vc-3e4a6b:#514a42;
+  --vc-405673:#5b534b;
+  --vc-41405c:#49423b;
+  --vc-4338ca:#7f4702;
+  --vc-443664:#5e3402;
+  --vc-475569:#59534c;
+  --vc-475569-a40:rgba(89,83,76,0.4);
+  --vc-4a426a:#4f4840;
+  --vc-4b4f86:#7c4603;
+  --vc-4f46a5:#7f4702;
+  --vc-4f46e5:#945404;
+  --vc-4f4b82:#7a4400;
+  --vc-4f69ff:#b46806;
+  --vc-5145a7:#804803;
+  --vc-52617c:#675f57;
+  --vc-53647d:#696259;
+  --vc-596285:#6a635a;
+  --vc-6360ba:#9e5a04;
+  --vc-6366b2:#a15c03;
+  --vc-6366f1:#b36602;
+  --vc-6366f1-a10:rgba(179,102,2,0.1);
+  --vc-6366f1-a12:rgba(179,102,2,0.12);
+  --vc-6366f1-a14:rgba(179,102,2,0.14);
+  --vc-6366f1-a15:rgba(179,102,2,0.15);
+  --vc-6366f1-a18:rgba(179,102,2,0.18);
+  --vc-6366f1-a2:rgba(179,102,2,0.02);
+  --vc-6366f1-a22:rgba(179,102,2,0.22);
+  --vc-6366f1-a25:rgba(179,102,2,0.25);
+  --vc-6366f1-a35:rgba(179,102,2,0.35);
+  --vc-6366f1-a6:rgba(179,102,2,0.06);
+  --vc-6366f1-a60:rgba(179,102,2,0.6);
+  --vc-6366f1-a72:rgba(179,102,2,0.72);
+  --vc-6366f1-a75:rgba(179,102,2,0.75);
+  --vc-6366f1-a8:rgba(179,102,2,0.08);
+  --vc-64748b:#78726a;
+  --vc-64748b-a15:rgba(120,114,106,0.15);
+  --vc-64748b-a35:rgba(120,114,106,0.35);
+  --vc-6860ad:#9d5901;
+  --vc-6961a7:#9d5901;
+  --vc-6f7e99:#847c74;
+  --vc-6f819f:#877f76;
+  --vc-718099:#857e76;
+  --vc-73829b:#878078;
+  --vc-7565bd:#a96104;
+  --vc-7570cd:#b66801;
+  --vc-7772b4:#b26602;
+  --vc-78869f:#8b847c;
+  --vc-788ba9:#908880;
+  --vc-7985aa:#8d857c;
+  --vc-7b8ba6:#918980;
+  --vc-7d8ba5:#918981;
+  --vc-818cf8:#db7e02;
+  --vc-8193b1:#999188;
+  --vc-8291ad:#978f86;
+  --vc-8292ad:#989087;
+  --vc-8392aa:#979088;
+  --vc-8493ac:#989189;
+  --vc-8b5cf6:#bb6b05;
+  --vc-8b5cf6-a22:rgba(187,107,5,0.22);
+  --vc-8b93b3:#9b938a;
+  --vc-8b9bb7:#a19990;
+  --vc-8e9bb1:#9f9992;
+  --vc-8e9fbb:#a59d94;
+  --vc-91a0b9:#a59e96;
+  --vc-94a3b8:#a7a19a;
+  --vc-94a3b8-a18:rgba(167,161,154,0.18);
+  --vc-94a4bd:#a9a29a;
+  --vc-9aa8bf:#ada69f;
+  --vc-9c8ced:#e08209;
+  --vc-9eacc3:#b1aaa3;
+  --vc-a0afc4:#b3aca6;
+  --vc-a4bfff:#ffab5b;
+  --vc-a5a1d0:#aea69d;
+  --vc-a5a1e0:#f28d07;
+  --vc-a5b4cc:#b9b2aa;
+  --vc-a5b4fc:#ff9f3e;
+  --vc-a6b3c8:#b7b1aa;
+  --vc-a78bfa:#e78606;
+  --vc-a78bfa-a15:rgba(231,134,6,0.15);
+  --vc-a8b6d0:#bbb4ac;
+  --vc-a8b7d1:#bcb5ad;
+  --vc-a99cde:#ef8b08;
+  --vc-a9a5e5:#f89002;
+  --vc-aabbd1:#bfb8b1;
+  --vc-aebdd1:#c0bab4;
+  --vc-b3c0d7:#c5beb7;
+  --vc-b6a7ed:#ff950e;
+  --vc-b6c3d8:#c7c1ba;
+  --vc-b7aecf:#bbb2a9;
+  --vc-b7b5ef:#ffa44c;
+  --vc-b8c7db:#cac4be;
+  --vc-b9b9d8:#c3bbb2;
+  --vc-b9c6da:#cac4bd;
+  --vc-bbb8fa:#ffab5b;
+  --vc-bcb5fc:#ffa957;
+  --vc-c4b5fd:#ffac60;
+  --vc-c4c1f5:#cfc6bd;
+  --vc-c4d4ef:#d9d2c9;
+  --vc-c7c7e4:#d0c9c1;
+  --vc-c7d2e5:#d6d0ca;
+  --vc-c7d2fe:#dbd3c9;
+  --vc-cbd5e1:#d7d3cf;
+  --vc-d2dcec:#dfdad5;
+  --vc-d4c9ff:#d9d0c7;
+  --vc-d4deed:#e1dcd7;
+  --vc-d7dfed:#e2ded9;
+  --vc-dce5f5:#e8e4df;
+  --vc-ddd6fe:#e3dbd1;
+  --vc-ded8ff:#e5dcd3;
+  --vc-e0e7ff:#ede7e0;
+  --vc-e2ddff:#e9e0d7;
+  --vc-e2e8f0:#e9e7e4;
+  --vc-e2e8f0-a70:rgba(233,231,228,0.7);
+  --vc-e4e1ff:#ebe4db;
+  --vc-e4ebf8:#eeeae6;
+  --vc-e5e7eb:#e8e7e5;
+  --vc-f1efff:#f5f0ec;
+  --vc-f1f5f9:#f5f4f3;
+}
+/* END GENERATED COLOURS */

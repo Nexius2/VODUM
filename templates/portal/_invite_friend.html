@@ -1,0 +1,25 @@
+{# Invite a friend: a short card with a button, the form opens in a window. Same window on Home and Subscription. #}
+<section id="invite" class="portal-card portal-invite-card">
+  <h2 class="min-w-0 text-lg font-semibold">{{ t('portal_user_invitations') }}</h2>
+  <button type="button" class="portal-btn portal-btn-primary" data-invite-open aria-haspopup="dialog">{{ t('portal_user_invitations') }}</button>
+</section>
+<dialog class="portal-dialog" data-invite-dialog aria-labelledby="invite-dialog-title">
+  <form method="post" action="{{ url_for('portal_friend_invite') }}" class="space-y-4">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if invite_return == 'home' %}<input type="hidden" name="return_to" value="home">{% endif %}
+    <div class="portal-dialog-head">
+      <h2 id="invite-dialog-title" class="text-lg font-semibold">{{ t('portal_user_invitations') }}</h2>
+      <button type="button" class="portal-dialog-close" data-invite-close aria-label="{{ t('close') }}">&times;</button>
+    </div>
+    <p class="text-sm text-slate-400">{{ t('portal_user_invitations_help') }}</p>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% for field,label,type,mode in [('email','email','email','email'),('firstname','firstname','text','text'),('lastname','lastname','text','text'),('phone','phone','tel','tel')] %}
+      <label class="block text-sm"><span class="mb-1 block text-slate-300">{{ t(label) }}{% if field == 'email' %} *{% endif %}</span><input name="{{ field }}" type="{{ type }}" inputmode="{{ mode }}" {% if field == 'email' %}required maxlength="254"{% else %}maxlength="100"{% endif %} autocomplete="off" class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2"></label>
+      {% endfor %}
+    </div>
+    <div class="portal-dialog-actions">
+      <button type="button" class="portal-btn" data-invite-close>{{ t('cancel') }}</button>
+      <button class="portal-btn portal-btn-primary">{{ t('portal_user_invitation_send') }}</button>
+    </div>
+  </form>
+</dialog>

@@ -1,0 +1,17 @@
+{# Shared period control of the Monitoring tabs; the choice is remembered per tab.
+   The label is part of the same frame, styled as a caption, not as a button. #}
+{% set picker_tab = period_tab|default(tab) %}
+<nav class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1" aria-label="{{ t('monitoring_period') }}" data-monitoring-period="{{ monitoring_period }}">
+  <span class="flex items-center gap-1.5 px-2 mr-1 border-r border-slate-800 text-xs uppercase tracking-wide text-slate-500 whitespace-nowrap" aria-hidden="true">
+    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+    {{ t('monitoring_period') }}
+  </span>
+  {% for value in ['7d', '30d', '6m', '12m', 'all'] %}
+    {% set args = dict(request.args) %}
+    {% for legacy in ['growth', 'lib_range', 'days', 'page', 'request_page', 'users_page', 'library_top'] %}{% set _ = args.pop(legacy, none) %}{% endfor %}
+    {% set _ = args.update({"tab": picker_tab, "range": value}) %}
+    <a href="{{ url_for('monitoring_page', **args) }}"
+       {% if value == monitoring_period %}aria-current="true"{% endif %}
+       class="rounded-md px-3 py-2 text-xs whitespace-nowrap {{ 'bg-slate-800 text-emerald-300' if value == monitoring_period else 'text-slate-400 hover:text-white' }}">{{ t('monitoring_period_' ~ value) }}</a>
+  {% endfor %}
+</nav>

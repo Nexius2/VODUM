@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% set active_page = "server_configuration" %}
+
+{% macro show(value) -%}
+{%- if value is none -%}{{ t("config_compliance_missing") }}{%- elif value == "true" -%}{{ t("yes") }}{%- elif value == "false" -%}{{ t("no") }}{%- elif value == "" -%}∅{%- else -%}{{ value }}{%- endif -%}
+{%- endmacro %}
+
+{% set status_styles = {
+  "compliant": "bg-emerald-900/40 text-emerald-300",
+  "non_compliant": "config-diff-badge",
+  "unreachable": "bg-amber-950/40 text-amber-300",
+  "unmanaged": "bg-slate-800 text-slate-400",
+} %}
+{% set buckets = {"compliant": "compliant", "non_compliant": "non_compliant", "unreachable": "unreachable",
+                  "partial": "not_checked", "not_checked": "not_checked", "outdated": "not_checked",
+                  "conflict": "not_checked", "unmanaged": "unmanaged"} %}
+{% set status_order = {"non_compliant": 0, "unreachable": 1, "conflict": 2, "outdated": 3, "partial": 4,
+                       "not_checked": 5, "compliant": 6, "unmanaged": 7} %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/server-configuration.css', v=g.app_version|default('dev')) }}">{% endblock %}
+{% block header_title %}{{ t("server_config_title") }}{% endblock %}
+{% block header_subtitle %}{{ t("config_overview_subtitle") }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6" data-config-overview>
+  {# At a glance: what Compliance does, in three steps. #}
+  <ol class="config-glance flex flex-wrap items-center gap-2 text-xs text-slate-300" data-config-glance aria-label="{{ t('config_glance_title') }}">
+    {% for text in (t("config_glance_profile"), t("config_glance_read"), t("config_glance_report")) %}
+    <li class="config-glance-step"><span class="config-glance-num" aria-hidden="true">{{ loop.index }}</span>{{ text }}</li>
+    {% if not loop.last %}<li class="text-slate-600" aria-hidden="true">→</li>{% endif %}
+    {% endfor %}
+  </ol>
+
+  {% include "server_configuration/_nav.html" %}
+
+  {% set many = overview.servers|length > 10 %}
+  <section class="bg-slate-900 rounded-xl border border-slate-800" data-overview-list>
+    <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-slate-300" data-config-compliance-counts>
+        {%- set parts = [] -%}
+        {%- for bucket in ("non_compliant", "unreachable", "not_checked", "compliant", "unmanaged") if overview.counts[bucket] -%}
+        {%- set _ = parts.append(overview.counts[bucket] ~ " " ~ t("config_summary_" ~ bucket)) -%}
+        {%- endfor -%}
+        {{ parts|join(" · ") or t("server_config_empty_title") }}</p>
+      <div class="flex flex-wrap items-center gap-2">
+        {% if mode == "manual" and overview.counts.non_compliant %}
+        <form method="POST" action="{{ url_for('server_configuration_fix') }}" data-config-fix-all>
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-200">{{ t("config_fix_all") }}</button>
+        </form>
+        {% endif %}
+        {% if overview.managed %}
+        <form method="POST" action="{{ url_for('server_configuration_compliance_check') }}" data-config-check-form
+              data-config-progressive="{{ overview.managed_ids|tojson|forceescape }}"
+              data-progress-url="{{ url_for('server_configuration_compliance_check_one', server_id=0) }}"
+              data-progress-label="{{ t('config_overview_checking') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <span class="mr-2 text-xs text-slate-400" data-progress-text aria-live="polite"></span>
+          <button type="submit" class="px-4 py-2 bg-primary hover:bg-primary-dark rounded-lg text-white text-sm"
+                  data-loading-label="{{ t('config_compliance_checking') }}">{{ t("config_compliance_check_now") }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% if overview.managed and mode != "manual" %}
+    <p class="px-4 -mt-2 pb-3 text-xs text-slate-500" data-config-monitoring-note>{{ t("config_overview_monitoring_note") }}</p>
+    {% endif %}
+    {% if not overview.managed %}
+    <p class="px-4 -mt-2 pb-3 text-sm text-slate-400">{{ t("config_compliance_no_profile") }}
+      <a href="{{ url_for('server_configuration_profiles') }}" class="text-primary hover:underline">{{ t("config_tab_profiles") }}</a></p>
+    {% endif %}
+
+    {% if many %}
+    {# Search and filters only when the list gets long. #}
+    <div class="config-filter-bar px-4 pb-4 flex flex-wrap items-end gap-3 border-b border-slate-800" data-overview-filters>
+      <div class="flex-1 min-w-[12rem]">
+        <label for="overview-search" class="block text-xs mb-1 text-slate-400">{{ t("config_overview_search") }}</label>
+        <input id="overview-search" type="search" data-overview-search autocomplete="off"
+               class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label for="overview-bucket" class="block text-xs mb-1 text-slate-400">{{ t("config_overview_state") }}</label>
+        <select id="overview-bucket" data-overview-bucket-select class="bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm">
+          <option value="">{{ t("config_overview_all") }}</option>
+          {% for bucket in ("non_compliant", "unreachable", "not_checked", "compliant", "unmanaged") if overview.counts[bucket] %}
+          <option value="{{ bucket }}">{{ t("config_summary_" ~ bucket)|capitalize }} ({{ overview.counts[bucket] }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if overview.providers|length > 1 %}
+      <div>
+        <label for="overview-provider" class="block text-xs mb-1 text-slate-400">{{ t("config_overview_platform") }}</label>
+        <select id="overview-provider" data-overview-provider class="bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm">
+          <option value="">{{ t("config_overview_all") }}</option>
+          {% for provider in overview.providers %}<option value="{{ provider }}">{{ "Plex" if provider == "plex" else "Jellyfin" }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      {% if groups %}
+      <div>
+        <label for="overview-group" class="block text-xs mb-1 text-slate-400">{{ t("config_tab_groups") }}</label>
+        <select id="overview-group" data-overview-group class="bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm">
+          <option value="">{{ t("config_overview_all") }}</option>
+          {% for group in groups %}<option value="{{ group.id }}">{{ group.name }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <ul class="config-server-grid p-4" data-overview-body>
+      {% for entry in overview.servers %}
+      {% set open_url = url_for('server_configuration_settings_view', servers=entry.server.id) %}
+      {% set drifts = entry.drift_count if entry.status in ("non_compliant", "outdated") else 0 %}
+      <li data-overview-row data-config-compliance-server="{{ entry.server.id }}" data-href="{{ open_url }}"
+          class="config-server-card config-overview-row"
+          data-name="{{ entry.server.name|lower }}" data-provider="{{ entry.server.type }}"
+          data-bucket="{{ buckets.get(entry.status, 'not_checked') }}" data-status-order="{{ status_order.get(entry.status, 9) }}"
+          data-drifts="{{ drifts }}" data-checked="{{ entry.checked_at or '' }}"
+          data-groups=",{{ entry.groups|map(attribute='id')|join(',') }},"
+          data-search="{{ (entry.server.name ~ ' ' ~ (entry.reference.name if entry.reference else '') ~ ' ' ~ (entry.groups|map(attribute='name')|join(' ')))|lower }}">
+        <div class="flex flex-wrap items-center gap-2 font-semibold text-slate-100">
+          <a href="{{ open_url }}" data-overview-open class="hover:underline">{{ entry.server.name }}</a>
+          {% with badge_type = entry.server.type %}{% include "server_configuration/_type_badge.html" %}{% endwith %}
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full text-xs whitespace-nowrap {{ 'config-diff-badge' if drifts else status_styles.get(entry.status, 'bg-slate-800 text-slate-300') }}">
+            {%- if drifts %}{{ t("config_overview_card_drifts").format(count=drifts) }}{% else %}{{ t("config_status_" ~ entry.status) }}{% endif %}</span>
+          {% if entry.exceptions %}<span class="text-[11px] text-slate-500" data-config-exceptions>{{ t("config_overview_exceptions").format(count=entry.exceptions|length) }}</span>{% endif %}
+        </div>
+        <div class="mt-2 text-xs text-slate-400 space-y-0.5">
+          {% if entry.status == "unmanaged" %}
+          <div>{{ t("config_overview_card_unmanaged") }}</div>
+          {% else %}
+          {% if entry.status == "unreachable" and entry.error %}
+          <div class="text-amber-300">{{ t(entry.error) }}</div>
+          {% elif entry.status == "conflict" %}
+          <div>{{ t("config_compliance_conflict_help") }}
+            <a href="{{ url_for('server_configuration_profiles') }}" class="text-primary hover:underline">{{ t("config_reference_choose") }}</a></div>
+          {% elif entry.status == "outdated" %}
+          <div>{{ t("config_compliance_outdated_help") }}</div>
+          {% elif entry.status == "partial" %}
+          <div>{{ t("config_compliance_partial_help").format(count=entry.unverified_count) }}</div>
+          {% endif %}
+          <div>{% if entry.reference %}{{ t("config_reference_profile") }} : <span class="text-slate-300">{{ entry.reference.name }}</span>{% endif %}
+            {%- if entry.checked_at %}{% if entry.reference %} · {% endif %}{{ t("config_compliance_last_check") }} {{ entry.checked_at|browser_datetime }}{% endif %}</div>
+          {% endif %}
+          {% if entry.groups %}<div>{{ t("config_tab_groups") }} : {{ entry.groups|map(attribute='name')|join(', ') }}</div>{% endif %}
+        </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs text-primary">{{ t("config_overview_card_open") }} →</span>
+          {% if mode == "manual" and entry.status == "non_compliant" %}
+          <form method="POST" action="{{ url_for('server_configuration_fix') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="server_ids" value="{{ entry.server.id }}">
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-xs text-white whitespace-nowrap">{{ t("config_fix_server") }}</button>
+          </form>
+          {% endif %}
+        </div>
+      </li>
+      {% else %}
+      <li class="text-sm text-slate-400">{{ t("server_config_empty_title") }}</li>
+      {% endfor %}
+    </ul>
+    <p data-overview-no-match class="hidden px-4 pb-4 text-sm text-slate-400">{{ t("config_overview_no_match") }}</p>
+    <div class="px-4 py-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400"
+         data-overview-pager data-page-size="60" data-template="{{ t('config_overview_page') }}">
+      <span data-pager-info></span>
+      <div class="flex gap-2">
+        <button type="button" data-pager-prev class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">{{ t("config_overview_previous") }}</button>
+        <button type="button" data-pager-next class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">{{ t("config_overview_next") }}</button>
+      </div>
+    </div>
+  </section>
+
+  {% if overview.changes %}
+  <details class="bg-slate-900 rounded-xl border border-slate-800">
+    <summary class="cursor-pointer px-5 py-4 text-sm font-semibold text-slate-200">{{ t("config_compliance_changes") }}
+      <span class="text-xs font-normal text-slate-400">· {{ overview.changes|length }}</span></summary>
+    <p class="text-sm text-slate-400 px-5 pb-2">{{ t("config_compliance_changes_help") }}</p>
+    <ul class="divide-y divide-slate-800">
+      {% for change in overview.changes %}
+      <li data-config-change class="px-5 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="text-slate-200">{{ change.server_name }} · {% if change.library %}<span class="text-slate-400">{{ change.library }} · </span>{% endif %}{{ change.label }}</div>
+        <div class="text-xs text-slate-400">{{ show(change.previous_value) }} → <span class="text-slate-200">{{ show(change.current_value) }}</span> · {{ change.detected_at|browser_datetime }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="{{ url_for('static', filename='js/pages/server-configuration.js', v=g.app_version|default('dev')) }}"></script>
+  {% include "partials/confirm_modal.html" %}
+{% endblock %}

@@ -1,0 +1,48 @@
+{# Header profile bubble: who is signed in, the usernames to type in Plex/Jellyfin, account links. #}
+{% set menu = account_menu or {} %}
+{% set avatar_url = menu.avatar_url %}
+<details class="portal-account" data-portal-account>
+  <summary class="portal-account-trigger" aria-label="{{ t('portal_account_menu') }}">
+    <span class="portal-avatar" aria-hidden="true">{{ menu.initials or '?' }}{% if avatar_url %}<img src="{{ avatar_url }}" alt="" data-portal-avatar>{% endif %}</span>
+    <span class="portal-account-first">{{ menu.first_name or t('portal_account_menu') }}</span>
+    <span class="portal-account-dot" data-account-status="{{ menu.status or 'unknown' }}" aria-hidden="true"></span>
+  </summary>
+  <div class="portal-account-panel">
+    <div class="portal-account-head">
+      <span class="portal-avatar portal-avatar-lg" aria-hidden="true">{{ menu.initials or '?' }}{% if avatar_url %}<img src="{{ avatar_url }}" alt="" loading="lazy" data-portal-avatar>{% endif %}</span>
+      <div class="min-w-0">
+        <p class="portal-account-fullname">{{ menu.full_name or '' }}</p>
+        {% if menu.email %}<p class="portal-account-email">{{ menu.email }}</p>{% endif %}
+        {% if menu.status %}<span class="portal-account-status portal-account-pill" data-account-status="{{ menu.status }}">{{ t(menu.status) }}</span>{% endif %}
+      </div>
+    </div>
+    {% if portal_features.media and menu.identities %}
+    <section class="portal-account-section" aria-labelledby="portal-account-logins">
+      <h2 id="portal-account-logins">{{ t('portal_account_media_logins') }}</h2>
+      <ul class="portal-identities">
+        {% for identity in menu.identities %}
+        <li class="portal-identity">
+          <span class="portal-provider portal-provider-{{ identity.provider }}" aria-hidden="true">{{ 'P' if identity.provider == 'plex' else 'J' }}</span>
+          <div class="min-w-0">
+            <p class="portal-identity-name">{{ identity.username }}</p>
+            <p class="portal-identity-servers">{{ 'Plex' if identity.provider == 'plex' else 'Jellyfin' }} · {{ identity.servers|join(', ') }}</p>
+          </div>
+          <button type="button" class="portal-copy" data-portal-copy="{{ identity.username }}" data-copied-label="{{ t('portal_copied') }}" aria-label="{{ t('copy') }} {{ identity.username }}">{{ t('copy') }}</button>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <div class="portal-account-section portal-account-links">
+      <a href="{{ url_for('portal_admin_user_preview', user_id=preview_user_id, page='profile') if admin_preview else url_for('portal_profile') }}"{% if active_portal_page == 'profile' %} aria-current="page"{% endif %}>{{ t('portal_account_profile') }}</a>
+      {% if portal_features.subscription %}
+      <a href="{{ (url_for('portal_admin_user_preview', user_id=preview_user_id, page='subscription') if admin_preview else url_for('portal_subscription')) ~ '#referral' }}">{{ t('portal_account_referral') }}</a>
+      {% endif %}
+      {% if admin_preview %}
+      <a href="{{ url_for('portal_settings_page') }}" class="portal-account-out">{{ t('portal_back_to_settings') }}</a>
+      {% else %}
+      <form method="post" action="{{ url_for('portal_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="portal-account-out">{{ t("common.logout") }}</button></form>
+      {% endif %}
+    </div>
+  </div>
+</details>

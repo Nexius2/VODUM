@@ -1,0 +1,30 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ t('portal_nav_status') }} · {{ portal_brand_name or app_brand_name }}{% endblock %}
+{% block content %}
+{% from 'portal/_system_health.html' import status_badge with context %}
+<a class="portal-back" href="{{ url_for('portal_admin_user_preview',user_id=preview_user_id,page='home') if admin_preview else url_for('portal_home') }}">‹ {{ t('portal_nav_home') }}</a>
+<div class="flex flex-wrap items-start justify-between gap-4">
+  <div><h1 class="text-2xl font-semibold">{{ t('portal_nav_status') }}</h1><p class="mt-2 text-sm text-slate-400">{{ t('portal_status_page_intro') }}</p></div>
+  <a data-portal-status-refresh class="portal-btn" href="{{ url_for('portal_admin_user_preview',user_id=preview_user_id,page='system-status') if admin_preview else url_for('portal_system_status') }}">{{ t('portal_status_refresh') }}</a>
+</div>
+{% if health.systems %}
+<ul class="portal-card portal-status-list" aria-label="{{ t('portal_nav_status') }}">
+  {% for system in health.systems %}
+  {% set own = (accounts or [])|selectattr('server_id', 'equalto', system.id)|list %}
+  {% set ns = namespace(libraries=system.libraries|list, pending=false) %}
+  {% for account in own %}{% if account.invitation_status == 'pending' %}{% set ns.pending = true %}{% endif %}{% for library in account.libraries %}{% if library.name and library.name not in ns.libraries %}{% set ns.libraries = ns.libraries + [library.name] %}{% endif %}{% endfor %}{% endfor %}
+  <li class="portal-status-row" data-status="{{ system.status }}">
+    <span class="portal-status-dot" aria-hidden="true"></span>
+    <div class="min-w-0">
+      <p class="portal-status-name"><strong>{{ system.name }}</strong> <span>· {{ (system.type or '')|capitalize }}</span></p>
+      {% if ns.libraries %}<ul class="portal-chips" aria-label="{{ t('libraries') }}">{% for library in ns.libraries %}<li>{{ library }}</li>{% endfor %}</ul>{% elif own %}<p class="portal-status-meta">{{ t('portal_no_libraries') }}</p>{% endif %}
+      <p class="portal-status-meta">{% if system.status == 'down' %}{{ t('portal_status_offline_since') }} : {{ system.offline_since|browser_datetime if system.offline_since else t('portal_status_date_unknown') }}{% else %}{{ t('portal_status_checked') }} : {{ system.last_checked|browser_datetime if system.last_checked else t('portal_status_never_checked') }}{% endif %}</p>
+    </div>
+    <div class="portal-status-badges">{{ status_badge(system) }}{% if ns.pending %}<span class="rounded bg-slate-800 px-2 py-1 text-xs">{{ t('pending') }}</span>{% endif %}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{% if accounts %}{% include 'portal/_profile_media.html' %}{% else %}<p class="mt-6 rounded-lg border border-slate-800 p-4 text-slate-400">{{ t('portal_status_empty') }}</p>{% endif %}
+{% endif %}
+{% endblock %}

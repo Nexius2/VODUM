@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="{{ active_lang or 'fr' }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ t("network_trial_failed_title") if reason == "network_trial_failed" else t("forbidden_title") }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# Self-contained on purpose: when the IP filter refuses a visitor, the
+     stylesheets and scripts under /static are refused too. #}
+  <style>
+    body { margin: 0; background: #020617; color: #f1f5f9; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+    .card { width: 100%; max-width: 32rem; background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 24px; box-sizing: border-box; }
+    .code { font: 12px ui-monospace, monospace; color: #fda4af; margin-bottom: 4px; }
+    h1 { font-size: 20px; font-weight: 600; margin: 0 0 16px; }
+    p { margin: 0 0 12px; color: #cbd5e1; }
+    p.muted { color: #94a3b8; }
+    .trial { margin: 0 0 16px; padding: 8px 12px; border-radius: 6px; background: rgba(8, 47, 73, .6); border: 1px solid #075985; color: #e0f2fe; }
+    a.button { display: inline-block; padding: 8px 16px; border-radius: 6px; background: #6366f1; color: #fff; text-decoration: none; }
+    a.button:hover { background: #4f46e5; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" data-testid="forbidden-page">
+      {% if reason == "network_trial_failed" %}
+        <div class="code">503</div>
+        <h1>{{ t("network_trial_failed_title") }}</h1>
+        <p>{{ t("network_trial_failed")|replace("{ip}", refused_ip) }}</p>
+      {% else %}
+        <div class="code">403</div>
+        <h1>{{ t("forbidden_title") }}</h1>
+      {% endif %}
+
+      {% if reason == "network_trial_failed" %}
+      {% elif reason == "ip_filter" %}
+        <p>{{ t("forbidden_ip_filter")|replace("{ip}", refused_ip) }}</p>
+        <p class="muted">{{ t("forbidden_ip_filter_help") }}</p>
+      {% else %}
+        <p>{{ t("forbidden_generic") }}</p>
+      {% endif %}
+
+      {% if network_change_remaining %}
+        {% set trial_parts = t("forbidden_network_trial").split("{s}") %}
+        <div class="trial" data-testid="forbidden-network-trial">
+          <span id="trial-text">{{ trial_parts[0] }}<strong id="trial-count">{{ network_change_remaining }}</strong>{{ trial_parts[1] if trial_parts|length > 1 else "" }}</span>
+        </div>
+        <script>
+          (function () {
+            var counter = document.getElementById("trial-count");
+            var remaining = parseInt(counter.textContent, 10) || 0;
+            var timer = setInterval(function () {
+              remaining -= 1;
+              if (remaining > 0) { counter.textContent = String(remaining); return; }
+              clearInterval(timer);
+              document.getElementById("trial-text").textContent = {{ t("network_change_reverted")|tojson }};
+              setTimeout(function () { window.location.reload(); }, 2000);
+            }, 1000);
+          })();
+        </script>
+      {% endif %}
+
+      <a class="button" href="{{ home_url }}">{{ t("forbidden_back") }}</a>
+    </div>
+  </div>
+</body>
+</html>
